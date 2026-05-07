@@ -1,0 +1,5122 @@
+Please go through the following proof carefully and with full detail and rigor, and point out any issues that you see.
+
+\section{Setup and Notation} \label{sec:setup} Let $\cX$ be an input space, $\cY = \{1, \dots, C\}$ a finite label set, and $\cD$ an unknown distribution on $\cX \times \cY$. A training sample $S = ((x_1, y_1), \dots, (x_n, y_n)) \sim \cD^n$ is split as $S = S_0 \cup S_1$ with $|S_1| = n_1$. The prior is constructed from $S_0$ and is independent of $S_1$; the posterior may depend measurably on both $S_0$ and $S_1$. The sample $S_1$ is the sample that appears in the PAC-Bayes-kl certificate. For predictive-tightness certification we additionally use an audit sample $T=((x'_1,y'_1),\dots,(x'_{n_2},y'_{n_2}))\sim \cD^{n_2}$, independent of $(S_0,S_1)$. All certificate-side Monte Carlo randomness (the i.i.d.\ draws $\theta_{\lambda,j}\sim Q_\lambda$ used to form $\hat L_{S_1}^{(m)}$, and any other randomness appearing in the computation of $B_{\mathrm{cert}}$) is generated independently of the audit sample $T$ conditional on $(S_0,S_1)$. This convention discharges the `$U$ independent of $T$ conditional on $(S_0,S_1)$'' hypothesis of Theorem~\ref{thm:kendall} when applied in the Master Theorem. Let $h_\theta : \cX \to \cY$ denote the predictor parametrized by $\theta \in \Theta$, where $\Theta \subseteq \R^d$ is a $d$-dimensional parameter space. We consider the Gibbs predictor induced by posterior $Q$ on $\Theta$ with bounded $0$-$1$ loss $\ell: \cY \times \cY \to [0,1]$. Key quantities: \begin{align} L_\cD(Q) &:= \E_{\theta \sim Q}[\E_{(x,y) \sim \cD}[\ell(h_\theta(x), y)]], \\ \hat{L}_S(Q) &:= \E_{\theta \sim Q}\!\left[\frac{1}{n}\sum_{i=1}^n \ell(h_\theta(x_i), y_i)\right]. \end{align} When evaluated on the evaluation subset $S_1$ of size $n_1$, we write $\hat{L}_{S_1}(Q)$ with the sum taken over $S_1$ and denominator $n_1$. For a single parameter $\theta$, we write \[ \hat{L}_{S_1}(h_\theta) := \frac{1}{n_1}\sum_{i \in S_1} \ell(h_\theta(x_i), y_i). \] When evaluated on the audit subset $T$ of size $n_2$, we write $\hat{L}_T(Q)$ for the corresponding Gibbs empirical loss on $T$. The binary KL divergence is $\kl(p\|q) = p \ln(p/q) + (1-p)\ln((1-p)/(1-q))$ (with the standard convention $0 \ln 0 := 0$), and the kl-inverse is \[ \klinv(p, \varepsilon) := \max\{q \in [p, 1] : \kl(p\|q) \le \varepsilon\}. \] \paragraph{Certificate parameters.} The certified bound (Theorem~\ref{thm:certificate}) requires several error-tolerance and approximation parameters beyond the standard PAC-Bayes setup: \begin{itemize} \item $\KL_{ub}(Q) \ge \KL(Q\|P)$: a certified upper bound on the KL divergence, assumed polynomial-time computable from the representation of $(P,Q)$. \item $\hat{L}_{S_1}^{(m)}(Q) := \frac{1}{m}\sum_{j=1}^m \hat{L}_{S_1}(h_{\theta_j})$ with $\theta_j \stackrel{\mathrm{iid}}{\sim} Q$: Monte Carlo estimate of $\hat{L}_{S_1}(Q)$. \item $\varepsilon_{mc} \ge 0$: Monte Carlo tolerance; by Hoeffding's inequality, $|\hat{L}_{S_1}^{(m)}(Q) - \hat{L}_{S_1}(Q)| \le \varepsilon_{mc}$ with probability $\ge 1 - \delta_{mc}$ when $m \ge \ln(2/\delta_{mc})/(2\varepsilon_{mc}^2)$. \item $\eta_{num} \ge 0$: bisection bracket tolerance for numerical computation of $\klinv$. \item $B_{\mathrm{ana}}(Q) := \klinv(p_{\mathrm{cert}},\varepsilon_{pb}^{\mathrm{cert}}(Q))$: the analytic certificate envelope proved in Theorem~\ref{thm:certificate}. \item $B_{\mathrm{cert}}^{num}(Q)$: the certified upper endpoint returned by the numerical inversion routine, satisfying $B_{\mathrm{ana}}(Q) \le B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{ana}}(Q) + \eta_{num}$. We write $B_{\mathrm{cert}}(Q):=B_{\mathrm{ana}}(Q)+\eta_{num}$ for the resulting formal numerical envelope, so that always $B_{\mathrm{ana}}(Q)\le B_{\mathrm{cert}}^{num}(Q)\le B_{\mathrm{cert}}(Q)$. \item $C(n,\delta) := \ln(2\sqrt{n}/\delta)$: the Maurer constant~\cite{maurer2004}. \item $\delta_{pb},\delta_{mc},\delta_{num}$: PAC-Bayes, Monte Carlo, and numerical confidence budgets. The analytic certificate theorem uses only $\delta_{pb}$ and $\delta_{mc}$; a separate numerical budget $\delta_{num}$ is needed only if the inversion routine itself is randomized. For the deterministic bisection used here, $\delta_{num}=0$ suffices. \end{itemize}
+
+\section[Monotonicity Properties of klinv]{Monotonicity Properties of $\klinv$}
+
+\begin{theorem}[Monotonicity of $\kl(p\|q)$ in $q$]
+\label{thm:mono-q}
+For fixed $p \in [0,1)$, the map $q \mapsto \kl(p\|q)$ is continuous and strictly increasing on $[p,1)$, with $\kl(p\|p) = 0$ and $\lim_{q \uparrow 1} \kl(p\|q) = +\infty$.
+\end{theorem}
+
+\begin{proof}
+For $p \in (0,1)$ and $q \in (p,1)$:
+\[
+\frac{\partial}{\partial q} \kl(p\|q) = -\frac{p}{q} + \frac{1-p}{1-q}.
+\]
+Since $q > p$, we have $p/q < 1$ and $(1-p)/(1-q) > 1$, so the derivative is positive. Hence $q \mapsto \kl(p\|q)$ is strictly increasing on $(p,1)$. Continuity is clear from the definition. For the boundary: $\kl(p\|p) = p \ln 1 + (1-p) \ln 1 = 0$, and $\lim_{q \uparrow 1} (1-p)\ln\frac{1-p}{1-q} = +\infty$ since $p < 1$. The case $p = 0$ gives $\kl(0\|q) = -\ln(1-q)$, which is strictly increasing on $[0,1)$ with limit $+\infty$.
+\end{proof}
+
+\begin{theorem}[Monotonicity of $\klinv$ in $\varepsilon$]
+\label{thm:mono-eps}
+For fixed $p \in [0,1]$, if $0 \le \varepsilon \le \varepsilon'$, then $\klinv(p,\varepsilon) \le \klinv(p,\varepsilon')$. The inequality is strict when $p < 1$ and $\varepsilon < \varepsilon'$.
+\end{theorem}
+
+\begin{proof}
+\emph{Weak monotonicity.} The feasible set $\{q \in [p,1] : \kl(p\|q) \le \varepsilon\}$ is contained in $\{q \in [p,1] : \kl(p\|q) \le \varepsilon'\}$, so the supremum over the larger set is at least as large.
+
+\emph{Strict monotonicity.} Suppose $p < 1$ and $\varepsilon < \varepsilon'$. Let $q^* = \klinv(p,\varepsilon)$. By Theorem~\ref{thm:mono-q}, $\kl(p\|\cdot)$ is continuous and strictly increasing on $[p,1)$ with $\kl(p\|p) = 0$ and $\lim_{q \uparrow 1} \kl(p\|q) = +\infty$, so for finite $\varepsilon$ the supremum in the definition of $\klinv$ is attained at the unique $q^* \in [p,1)$ satisfying $\kl(p\|q^*) = \varepsilon$. Thus $\kl(p\|q^*) = \varepsilon < \varepsilon'$, and there exists $q' > q^*$ with $\kl(p\|q') = \varepsilon'$ (by the intermediate value theorem). Hence $\klinv(p,\varepsilon') \ge q' > q^* = \klinv(p,\varepsilon)$.
+\end{proof}
+
+\begin{theorem}[Monotonicity of $\klinv$ in $p$]
+\label{thm:mono-p}
+For fixed $\varepsilon \ge 0$, if $0 \le p \le p' \le 1$, then $\klinv(p,\varepsilon) \le \klinv(p',\varepsilon)$. The inequality is strict when $\varepsilon > 0$ and $p < p'$.
+\end{theorem}
+
+\begin{proof}
+\emph{Weak monotonicity.} Let $q^* = \klinv(p,\varepsilon)$. We consider two cases.
+
+\emph{Case~1:} $q^* < p'$. Then $q^* \le p' \le \klinv(p',\varepsilon)$, since $\klinv(p',\varepsilon) \ge p'$ by definition.
+
+\emph{Case~2:} $q^* \ge p'$. For $q \ge p' \ge p$, we claim $\kl(p'\|q) \le \kl(p\|q)$. Indeed, for $p \in (0,q)$ the partial derivative $\frac{\partial}{\partial p}\kl(p\|q) = \ln\frac{p(1-q)}{q(1-p)}$ is strictly negative (since $p(1-q) < q(1-p)$ iff $p < q$), so $p\mapsto \kl(p\|q)$ is strictly decreasing on $(0,q)$. At $p = 0$ the conclusion $\kl(0\|q) \ge \kl(p'\|q)$ follows from continuity of $p\mapsto \kl(p\|q)$ on $[0,q)$ combined with this strict decrease: letting $p\downarrow 0$ in $\kl(p\|q)\ge \kl(p'\|q)$ for $p\in(0,p')$. Since $p \le p' \le q^*$, we have $\kl(p'\|q^*) \le \kl(p\|q^*) \le \varepsilon$. So $q^*$ is feasible for $(p',\varepsilon)$, giving $\klinv(p',\varepsilon) \ge q^*$.
+
+\emph{Strict monotonicity.} Suppose $\varepsilon > 0$ and $p < p'$. If $p' = 1$, then $\klinv(1,\varepsilon) = 1$ while $\klinv(p,\varepsilon) < 1$ (since $\kl(p\|q) \to +\infty$ as $q \uparrow 1$ for $p < 1$), so the inequality is strict. Now suppose $p' < 1$. In Case~1, $\klinv(p',\varepsilon) \ge p' > q^*$, which is already strict. In Case~2, the derivative $\frac{\partial}{\partial p}\kl(p\|q) = \ln\frac{p(1-q)}{q(1-p)} < 0$ strictly for $p < q$, so $\kl(p'\|q^*) < \kl(p\|q^*) \le \varepsilon$. Since $q \mapsto \kl(p'\|q)$ is continuous on $[p',1)$, there exists $q > q^*$ sufficiently close to $q^*$ such that $\kl(p'\|q) < \varepsilon$. Hence $q$ is feasible for $(p',\varepsilon)$, so $\klinv(p',\varepsilon) \ge q > q^*$.
+\end{proof}
+
+
+
+% ============================================================
+\section{PAC-Bayes-kl Inequality}
+
+\begin{theorem}[PAC-Bayes-kl for measurable posterior kernels {\cite{rivasplata2020,maurer2004}}]
+\label{thm:pac-bayes-kl}
+Let $(\Theta,\Sigma_\Theta)$ be a measurable hypothesis space. Let $P$ be a prior on $\Theta$ independent of $S_1 \sim \cD^{n_1}$, with $n_1 \ge 8$. Let $Q$ be a stochastic kernel from samples $S_1$ to probability measures on $\Theta$. Assume $((\theta,(x,y)) \mapsto \ell(h_\theta(x),y))$ is measurable and takes values in $[0,1]$. Then for any $\delta \in (0,1)$:
+\[
+\Pr_{S_1}\!\left[\kl\!\left(\hat{L}_{S_1}(Q_{S_1}) \,\|\, L_\cD(Q_{S_1})\right) \le \frac{\KL(Q_{S_1}\|P) + \ln(2\sqrt{n_1}/\delta)}{n_1}\right] \ge 1 - \delta.
+\]
+Inverting the $\kl$ constraint via $\klinv$ yields an explicit upper bound on $L_\cD(Q)$.
+\end{theorem}
+
+This is the standard stochastic-kernel PAC-Bayes inequality specialized to bounded i.i.d. losses. Rivasplata et al.~\cite{rivasplata2020} provide the measure-theoretic posterior-kernel framework, and Maurer~\cite{maurer2004} provides the exponential-moment bound that yields the constant $C(n_1,\delta)=\ln(2\sqrt{n_1}/\delta)$. We use this cited combination as the input PAC-Bayes inequality for the remainder of the proof.
+
+% ============================================================
+\section{Certificate Correctness}
+
+\begin{theorem}[Analytic certificate envelope for posterior-selection rules]
+\label{thm:certificate}
+Assume $n_1 \ge 8$ and
+\[
+m \ge \frac{\ln(2/\delta_{mc})}{2\varepsilon_{mc}^2}.
+\]
+Fix a prior $P=P(S_0)$ independent of $S_1$, and let $Q=\mathcal Q(S_0,S_1)$ be any measurable posterior-selection rule. Let $\KL_{ub}(Q)\ge \KL(Q\|P)$ be a deterministic certified upper bound. Define
+\[
+p_{\mathrm{cert}} := \min\!\left\{1,\, \hat{L}_{S_1}^{(m)}(Q) + \varepsilon_{mc}\right\},
+\qquad
+\varepsilon_{pb}^{\mathrm{cert}}(Q) := \frac{\KL_{ub}(Q) + C(n_1, \delta_{pb})}{n_1}.
+\]
+\[
+B_{\mathrm{ana}}(Q) := \klinv\!\left(p_{\mathrm{cert}},\; \varepsilon_{pb}^{\mathrm{cert}}(Q)\right).
+\]
+Then with probability at least $1-\delta_{pb}-\delta_{mc}$ over $S_1$ and all certificate-side Monte Carlo randomness, conditional on $S_0$,
+\[
+L_\cD(Q) \le B_{\mathrm{ana}}(Q).
+\]
+\end{theorem}
+
+\begin{corollary}[Returned numerical certificate]
+\label{cor:certificate-numerical}
+Suppose a deterministic certified inversion routine returns $B_{\mathrm{cert}}^{num}(Q)$ satisfying
+\[
+B_{\mathrm{ana}}(Q) \le B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Define the formal numerical envelope
+\[
+B_{\mathrm{cert}}(Q) := B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+On the same event as Theorem~\ref{thm:certificate},
+\[
+L_\cD(Q) \le B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{cert}}(Q).
+\]
+If the inversion routine is randomized, an additional numerical failure budget $\delta_{num}$ may be included in the obvious way.
+\end{corollary}
+
+\begin{proof}
+Conditional on $S_0$, let
+\[
+E_{pb}:=
+\left\{
+\kl\!\left(\hat L_{S_1}(Q)\,\|\,L_{\mathcal D}(Q)\right)
+\le
+\frac{\mathrm{KL}(Q\|P)+C(n_1,\delta_{pb})}{n_1}
+\right\}.
+\]
+By Theorem~\ref{thm:pac-bayes-kl}, $\Pr(E_{pb}\mid S_0)\ge 1-\delta_{pb}$ for the selected posterior-selection rule $Q=\mathcal Q(S_0,S_1)$.
+
+On $E_{pb}$, writing
+\[
+\varepsilon_{pb}(Q) := \frac{\KL(Q\|P) + C(n_1,\delta_{pb})}{n_1}
+\]
+we have
+\[
+\kl\!\left(\hat L_{S_1}(Q)\,\|\,L_{\mathcal D}(Q)\right)\le \varepsilon_{pb}(Q).
+\]
+
+If $L_{\mathcal D}(Q)\ge \hat L_{S_1}(Q)$, then $L_{\mathcal D}(Q)$ is feasible in the definition of $\klinv$, so
+\[
+L_{\mathcal D}(Q)\le \klinv\!\left(\hat L_{S_1}(Q),\varepsilon_{pb}(Q)\right).
+\]
+If $L_{\mathcal D}(Q)<\hat L_{S_1}(Q)$, then
+\[
+L_{\mathcal D}(Q)\le \hat L_{S_1}(Q)\le \klinv\!\left(\hat L_{S_1}(Q),\varepsilon_{pb}(Q)\right),
+\]
+since $\klinv(p,\varepsilon)\ge p$ for all $p\in[0,1]$ and $\varepsilon\ge 0$. Thus in all cases,
+\[
+L_{\mathcal D}(Q)\le \klinv\!\left(\hat L_{S_1}(Q),\varepsilon_{pb}(Q)\right).
+\]
+
+Let $E_{mc}$ be the event
+\[
+\left|\hat L_{S_1}^{(m)}(Q)-\hat L_{S_1}(Q)\right|\le \varepsilon_{mc},
+\]
+Then $\Pr(E_{mc}^c\mid S_0)\le \delta_{mc}$ by Hoeffding conditional on $(S_0,S_1)$ --- since the $m$ draws $\theta_j$ are i.i.d.\ from $Q=\mathcal Q(S_0,S_1)$ given $(S_0,S_1)$ --- followed by the tower property to marginalize over $S_1$.
+
+By the deterministic upper-bound assumption,
+\[
+\varepsilon_{pb}(Q)\le \varepsilon_{pb}^{\mathrm{cert}}(Q),
+\]
+so by monotonicity in $\varepsilon$,
+\[
+\klinv\!\left(\hat L_{S_1}(Q),\varepsilon_{pb}(Q)\right)
+\le
+\klinv\!\left(\hat L_{S_1}(Q),\varepsilon_{pb}^{\mathrm{cert}}(Q)\right).
+\]
+
+On $E_{mc}$,
+\[
+\hat L_{S_1}(Q)\le \hat L_{S_1}^{(m)}(Q)+\varepsilon_{mc}
+\quad\text{and}\quad
+\hat L_{S_1}(Q)\le 1,
+\]
+so
+\[
+\hat L_{S_1}(Q)
+\le
+\min\!\left\{1,\,\hat L_{S_1}^{(m)}(Q)+\varepsilon_{mc}\right\}
+=
+p_{\mathrm{cert}},
+\]
+so by monotonicity in $p$,
+\[
+\klinv\!\left(\hat L_{S_1}(Q),\varepsilon_{pb}^{\mathrm{cert}}(Q)\right)
+\le
+\klinv\!\left(p_{\mathrm{cert}},\varepsilon_{pb}^{\mathrm{cert}}(Q)\right).
+\]
+
+Combining the two events yields the analytic claim
+\[
+L_\cD(Q) \le B_{\mathrm{ana}}(Q)
+\]
+on $E_{pb}\cap E_{mc}$, and the total failure probability is at most $\delta_{pb}+\delta_{mc}$.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:certificate-numerical}]
+On the event from Theorem~\ref{thm:certificate}, we have $L_\cD(Q)\le B_{\mathrm{ana}}(Q)$. By assumption,
+\[
+B_{\mathrm{ana}}(Q) \le B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{ana}}(Q)+\eta_{num}=B_{\mathrm{cert}}(Q),
+\]
+which yields
+\[
+L_\cD(Q) \le B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{cert}}(Q).
+\]
+\end{proof}
+
+\begin{remark}[Analytic envelope vs.\ numerical output]
+\label{rem:numerical}
+The analytic certificate is $B_{\mathrm{ana}}(Q)=\klinv(p_{\mathrm{cert}}, \varepsilon_{pb}^{\mathrm{cert}}(Q))$.
+In practice, the bisection routine returns a numerical value $B_{\mathrm{cert}}^{num}(Q)$ satisfying
+\[
+B_{\mathrm{ana}}(Q) \le B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{cert}}(Q),
+\]
+where $B_{\mathrm{cert}}(Q)=B_{\mathrm{ana}}(Q)+\eta_{num}$ is the formal numerical envelope.
+All ranking statements (Theorems~\ref{thm:kendall} and~\ref{thm:monotonicity}) are stated for $B_{\mathrm{cert}}$ and transfer to $B_{\mathrm{cert}}^{num}$ whenever the ordering margin exceeds $\eta_{num}$.
+\end{remark}
+
+% ============================================================
+\section{Polynomial-Time Computability}
+
+\begin{theorem}[Polynomial-time certificate evaluation]
+\label{thm:polytime}
+Let $T_{\mathrm{samp}}(Q)$ denote the cost of drawing one sample $\theta\sim Q$ from the representation of $Q$, let $T_{\mathrm{fwd}}$ denote the cost of evaluating one weight sample $h_\theta$ on the full evaluation dataset~$S_1$ (i.e., $n_1$ forward passes), and let $T_{\mathrm{KL}}$ denote the cost of computing $\KL_{ub}(Q)$. For fixed posterior $Q$, a value $B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{cert}}(Q)$ satisfying $L_\cD(Q) \le B_{\mathrm{cert}}^{num}(Q)$ on the high-probability event is computable in time
+\[
+O\!\left(T_{\mathrm{KL}} + m \cdot \bigl(T_{\mathrm{samp}}(Q)+T_{\mathrm{fwd}}\bigr) + \log_2(1/\eta_{num})\right),
+\]
+where $m$ is the Monte Carlo sample count. For a finite hyperparameter grid $\Lambda$ with union-bound confidence and per-candidate quantities $T_{\mathrm{KL},\lambda}$, $T_{\mathrm{samp},\lambda}$, $T_{\mathrm{fwd},\lambda}$, $m_\lambda$, and $\eta_{num,\lambda}$:
+\[
+O\!\left(\sum_{\lambda\in\Lambda}\Bigl(T_{\mathrm{KL},\lambda} + m_\lambda \cdot \bigl(T_{\mathrm{samp},\lambda}+T_{\mathrm{fwd},\lambda}\bigr) + \log_2(1/\eta_{num,\lambda})\Bigr)\right).
+\]
+Both are polynomial in the stated problem parameters provided each $T_{\mathrm{KL},\lambda}$, $T_{\mathrm{samp},\lambda}$, and $T_{\mathrm{fwd},\lambda}$ is polynomial in $(d,n_1)$. All runtime bounds are interpreted in the standard bit model in which arithmetic and logarithms can be computed with certified absolute error $2^{-b}$ in time polynomial in $b$, where for candidate $\lambda$ one may take $b_\lambda=O(\log(n_1/\delta)+\log(1/\eta_{num,\lambda}))$.
+\end{theorem}
+
+\begin{proof}
+The numerical certificate $B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{cert}}(Q)$ for a single posterior $Q$ is computed by the following three-phase procedure:
+
+\emph{Phase~1: KL computation.} Compute $\KL_{ub}(Q) \ge \KL(Q\|P)$. For the isotropic Gaussian construction $P = \mathcal{N}(w_{\mathrm{early}}, \sigma^2 I)$, $Q = \mathcal{N}(w_{\mathrm{final}}, \sigma^2 I)$, this is $\|w_{\mathrm{final}} - w_{\mathrm{early}}\|^2/(2\sigma^2)$: a single $O(d)$ operation.
+
+\emph{Phase~2: Monte Carlo estimation.} Draw $m$ i.i.d.\ samples $\theta_1, \dots, \theta_m \sim Q$ and compute $\hat{L}_{S_1}^{(m)}(Q) = \frac{1}{m}\sum_{j=1}^m \hat{L}_{S_1}(h_{\theta_j})$. Each draw $\theta_j$ can be generated at cost $T_{\mathrm{samp}}(Q)$, and each $\hat{L}_{S_1}(h_{\theta_j})$ requires a full pass over $S_1$ at cost $T_{\mathrm{fwd}}$. Total: $O\!\left(m \cdot \bigl(T_{\mathrm{samp}}(Q)+T_{\mathrm{fwd}}\bigr)\right)$. The Hoeffding requirement $m \ge \ln(2/\delta_{mc})/(2\varepsilon_{mc}^2)$ is polynomial in $(1/\varepsilon_{mc}, \log(1/\delta_{mc}))$.
+
+\emph{Phase~3: kl-inverse bisection.} Compute $\klinv(p_{\mathrm{cert}}, \varepsilon_{pb}^{\mathrm{cert}})$ by bisection on $[p_{\mathrm{cert}}, 1]$. Each bisection step evaluates $\kl(p_{\mathrm{cert}} \| q_{\mathrm{mid}})$, which is $O(1)$. To achieve bracket width $\eta_{num}$, bisection requires $\lceil \log_2(1/\eta_{num}) \rceil$ steps. Total: $O(\log_2(1/\eta_{num}))$.
+
+Combining: $O\!\left(T_{\mathrm{KL}} + m \cdot \bigl(T_{\mathrm{samp}}(Q)+T_{\mathrm{fwd}}\bigr) + \log_2(1/\eta_{num})\right)$, polynomial in all parameters.
+
+\emph{Extension to finite grids.} For a finite candidate set $\Lambda$, apply the above to each $\lambda \in \Lambda$ with its own PAC-Bayes / Monte Carlo / numerical confidence allocation and its own quantities $T_{\mathrm{KL},\lambda}$, $T_{\mathrm{samp},\lambda}$, $T_{\mathrm{fwd},\lambda}$, $m_\lambda$, and $\eta_{num,\lambda}$. Total runtime:
+\[
+O\!\left(\sum_{\lambda\in\Lambda}\Bigl(T_{\mathrm{KL},\lambda} + m_\lambda \cdot \bigl(T_{\mathrm{samp},\lambda}+T_{\mathrm{fwd},\lambda}\bigr) + \log_2(1/\eta_{num,\lambda})\Bigr)\right).
+\]
+
+\emph{Remark (extension to compact continuous $\Lambda$).} The finite-grid result extends to compact $\Lambda \subset \R^d$ via standard covering-number arguments, under additional regularity. Assuming $\lambda \mapsto \KL(Q_\lambda\|P)$ is $L_K$-Lipschitz, $\lambda \mapsto \hat{L}_{S_1}(Q_\lambda)$ (the exact Gibbs loss, i.e., $\varepsilon_{mc} = 0$) is $L_L$-Lipschitz, and $p_{\mathrm{cert}}(\lambda) < 1$ for all $\lambda \in \Lambda$, the certificate map $\lambda \mapsto B_{\mathrm{cert}}(\lambda)$ is Lipschitz. The derivative bounds follow from $\varepsilon_{\mathrm{cert}}(\lambda) \ge C(n_1,\delta_{pb})/n_1 > 0$ (ensuring $\klinv$ is evaluated away from its singularity at $\varepsilon = 0$) and $p_{\mathrm{cert}} < 1$ (ensuring $q^* < 1$). Denoting $R := \mathrm{diam}(\Lambda)$ and $L_B$ the Lipschitz constant of $\lambda \mapsto B_{\mathrm{cert}}(\lambda)$, an $\varepsilon_{\mathrm{net}}$-net of size $M \le (2R L_B / \varepsilon_{\mathrm{approx}})^d$ then covers $\Lambda$ to accuracy $\varepsilon_{\mathrm{approx}}$, yielding polynomial total runtime for fixed~$d$. A full proof of this extension is omitted; the main results (Theorems~\ref{thm:certificate}--\ref{thm:master}) use only finite grids.
+\end{proof}
+
+% ============================================================
+\section{Comparison Theorem and Non-Vacuity}
+
+We first establish Pinsker's inequality, then the Maurer constant dominance lemma, and finally the comparison chain.
+
+\begin{lemma}[Pinsker's inequality {\cite{pinsker1964}}]
+\label{lem:pinsker}
+For all $p, q \in [0,1]$: $\kl(p\|q) \ge 2(p-q)^2$.
+\end{lemma}
+
+\begin{proof}
+For fixed $q \in (0,1)$, define $f(p) = \kl(p\|q)$ for $p \in (0,1)$. Then $f(q) = 0$, $f'(q) = [\ln(p/q) - \ln((1-p)/(1-q))]_{p=q} = 0$, and
+\[
+f''(p) = \frac{1}{p} + \frac{1}{1-p} = \frac{1}{p(1-p)}.
+\]
+By AM-GM, $p(1-p) \le 1/4$, so $f''(p) \ge 4$ everywhere on $(0,1)$. Since $f$ is convex with $f(q) = f'(q) = 0$ and $f''(p) \ge 4$:
+\[
+f(p) \ge \tfrac{1}{2} \cdot 4 \cdot (p-q)^2 = 2(p-q)^2.
+\]
+For $p\in\{0,1\}$ with $q\in(0,1)$, continuity of $p\mapsto\kl(p\|q)$ on $[0,1]$ gives the inequality by limits. For $q\in\{0,1\}$ with $p\ne q$, $\kl(p\|q)=+\infty$ and the inequality is immediate; for $p=q\in\{0,1\}$, both sides vanish.
+\end{proof}
+
+\begin{lemma}[Strict Pinsker on the upper-tail branch]
+\label{lem:strict-pinsker}
+For every $p\in[0,1]$ and every $q\in[p,1]$ with $q\neq p$,
+\[
+\kl(p\|q) > 2(q-p)^2.
+\]
+\end{lemma}
+
+\begin{proof}
+If $p<1$, define
+\[
+h_p(q):=\kl(p\|q)-2(q-p)^2,
+\qquad q\in[p,1).
+\]
+Then $h_p(p)=0$, and for every $q\in(p,1)$,
+\[
+h_p'(q)= -\frac{p}{q}+\frac{1-p}{1-q}-4(q-p)
+=\frac{(q-p)(2q-1)^2}{q(1-q)}.
+\]
+Since $q(1-q)>0$ on $(p,1)$ and $q-p>0$, we have $h_p'(q)\ge 0$, with equality only at $q=\tfrac12$. Hence for every $q>p$,
+\[
+h_p(q)=\int_p^q h_p'(t)\,dt>0,
+\]
+because the integrand is nonnegative and positive except at the isolated point $t=\tfrac12$. Thus $\kl(p\|q)>2(q-p)^2$ for all $p<1$ and $q\in(p,1)$. For $q=1$ and $p<1$, $\kl(p\|1)=+\infty > 2(1-p)^2$ directly. The case $p=1$ is vacuous because $q\in[p,1]$ forces $q=1$.
+\end{proof}
+
+\begin{lemma}[Maurer constant dominance]
+\label{lem:maurer}
+For all $n \ge 1$ and $\delta \in (0,1)$:
+\[
+C_{\mathrm{Ma}}(n,\delta) := \ln\frac{2\sqrt{n}}{\delta} \le \ln\frac{2n}{\delta} =: C_{\mathrm{Mc}}(n,\delta).
+\]
+Equality holds iff $n = 1$.
+\end{lemma}
+
+\begin{proof}
+$C_{\mathrm{Mc}} - C_{\mathrm{Ma}} = \ln\frac{2n/\delta}{2\sqrt{n}/\delta} = \ln\sqrt{n} = \tfrac{1}{2}\ln n \ge 0$, with equality iff $n = 1$.
+\end{proof}
+
+\paragraph{Bound variants.}
+We compare four certificate variants arising from two choices of constant and two inversion methods. With $C_{\mathrm{Ma}}$ and $C_{\mathrm{Mc}}$ as above, define
+\[
+\varepsilon_{\mathrm{Ma}} := \frac{\KL(Q\|P) + C_{\mathrm{Ma}}(n_1,\delta)}{n_1}, \qquad \varepsilon_{\mathrm{Mc}} := \frac{\KL(Q\|P) + C_{\mathrm{Mc}}(n_1,\delta)}{n_1}.
+\]
+The four bounds are:
+\begin{align*}
+B_{\kl}^{\mathrm{Ma}} &:= \klinv(\hat{L}_{S_1}(Q),\; \varepsilon_{\mathrm{Ma}}), &
+B_{\sqrt{}}^{\mathrm{Ma}} &:= \hat{L}_{S_1}(Q) + \sqrt{\varepsilon_{\mathrm{Ma}}/2}, \\
+B_{\kl}^{\mathrm{Mc}} &:= \klinv(\hat{L}_{S_1}(Q),\; \varepsilon_{\mathrm{Mc}}), &
+B_{\sqrt{}}^{\mathrm{Mc}} &:= \hat{L}_{S_1}(Q) + \sqrt{\varepsilon_{\mathrm{Mc}}/2}.
+\end{align*}
+
+\begin{theorem}[Comparison theorem and non-vacuity]
+\label{thm:comparison}
+For any $p \in [0,1]$ and $\varepsilon \ge 0$:
+\[
+\klinv(p, \varepsilon) \le p + \sqrt{\varepsilon/2},
+\]
+with equality iff $\varepsilon = 0$. Consequently, for $\varepsilon > 0$ the kl-inversion bound is strictly tighter than the square-root relaxation:
+\[
+B_{\kl}^{\mathrm{Ma}} \le B_{\sqrt{}}^{\mathrm{Ma}} \le B_{\sqrt{}}^{\mathrm{Mc}},
+\]
+with strict first inequality for all $n_1\ge 1$ (by Lemma~\ref{lem:strict-pinsker}, since $C_{\mathrm{Ma}}(n_1,\delta)=\ln(2\sqrt{n_1}/\delta)>0$ for all $\delta\in(0,1)$ and $n_1\ge 1$, hence $\varepsilon_{\mathrm{Ma}}>0$), and strict second inequality for $n_1\ge 2$ (by Lemma~\ref{lem:maurer}).
+\end{theorem}
+
+\begin{remark}[Empirical non-vacuity]
+At theorem level, formal non-vacuity is carried by the explicit five-configuration ImageNet family in Section~\ref{sec:empirical}, where all five displayed formal certificates satisfy $B_{\mathrm{cert}}<1$. The larger MNIST and ImageNet sweeps remain supplementary plug-in evidence: all 80 ImageNet configurations and all 10 MNIST configurations yield plug-in $B_{\kl}^{\mathrm{Ma}}<1$, with the tightest plug-in value $B = 0.147$ (ConvNeXt-Large).
+\end{remark}
+
+\begin{proof}
+\emph{Step~1 (kl-inversion Pinsker bound).} We show $\klinv(p,\varepsilon) \le p + \sqrt{\varepsilon/2}$ for all $p \in [0,1]$ and $\varepsilon \ge 0$.
+
+Let $q^* = \klinv(p,\varepsilon)$, so $\kl(p\|q^*) \le \varepsilon$. By Pinsker's inequality (Lemma~\ref{lem:pinsker}), $\kl(p\|q^*) \ge 2(p - q^*)^2$. Since $q^* \ge p$:
+\[
+\varepsilon \ge \kl(p\|q^*) \ge 2(q^* - p)^2, \quad\text{so}\quad q^* - p \le \sqrt{\varepsilon/2}, \quad\text{giving}\quad q^* \le p + \sqrt{\varepsilon/2}.
+\]
+
+\emph{Equality analysis.} If $\varepsilon = 0$, then $\kl(p\|q^*) = 0$ forces $q^* = p$, giving equality. For $\varepsilon > 0$ and $p \in (0,1)$: Pinsker's inequality is strict when $q^* > p$, which holds because $\varepsilon > 0$ and the unique solution of $\kl(p\|q^*)=\varepsilon$ on $[p,1)$ (established in the proof of Theorem~\ref{thm:mono-eps}) is strictly above $p$. Since $\kl(p\|q) > 2(p-q)^2$ for $q\ne p$ with $p\in(0,1)$ (Lemma~\ref{lem:strict-pinsker}), the bound is strict. The case $p=0$ is also strict. Define
+\[
+g(q):=-\ln(1-q)-2q^2,\qquad q\in[0,1).
+\]
+Then $g(0)=0$ and
+\[
+g'(q)=\frac{1}{1-q}-4q=\frac{(2q-1)^2}{1-q}\ge 0,
+\]
+with strict positivity except at $q=\tfrac12$. Hence $g(q)>0$ for every $q\in(0,1)$, i.e.
+\[
+\kl(0\|q)=-\ln(1-q)>2q^2.
+\]
+Therefore the Pinsker step is strict when $p=0$ and $q^*>0$. The case $p = 1$: $\klinv(1,\varepsilon) = 1$ (since $\kl(1\|q)=+\infty$ for $q<1$, so only $q=1$ is feasible), hence $\klinv(1,\varepsilon) = 1 < 1 + \sqrt{\varepsilon/2}$ for $\varepsilon > 0$.
+
+\emph{Step~2 (Comparison chain).} Define:
+\[
+\varepsilon_{\mathrm{Ma}} = \frac{\KL(Q\|P) + C_{\mathrm{Ma}}(n_1, \delta)}{n_1}, \qquad \varepsilon_{\mathrm{Mc}} = \frac{\KL(Q\|P) + C_{\mathrm{Mc}}(n_1, \delta)}{n_1}.
+\]
+By Lemma~\ref{lem:maurer}, $C_{\mathrm{Ma}} \le C_{\mathrm{Mc}}$, so $\varepsilon_{\mathrm{Ma}} \le \varepsilon_{\mathrm{Mc}}$. By Theorem~\ref{thm:mono-eps}:
+\[
+B_{\kl}^{\mathrm{Ma}} = \klinv(\hat{L}, \varepsilon_{\mathrm{Ma}}) \le \klinv(\hat{L}, \varepsilon_{\mathrm{Mc}}) = B_{\kl}^{\mathrm{Mc}}.
+\]
+By Step~1 (Pinsker bound applied to $B_{\kl}^{\mathrm{Mc}}$):
+\[
+B_{\kl}^{\mathrm{Mc}} = \klinv(\hat{L}, \varepsilon_{\mathrm{Mc}}) \le \hat{L} + \sqrt{\varepsilon_{\mathrm{Mc}}/2} = B_{\sqrt{}}^{\mathrm{Mc}}.
+\]
+Applying Step~1 with Maurer's constant: $B_{\kl}^{\mathrm{Ma}} = \klinv(\hat{L}, \varepsilon_{\mathrm{Ma}}) \le \hat{L} + \sqrt{\varepsilon_{\mathrm{Ma}}/2} = B_{\sqrt{}}^{\mathrm{Ma}}$. Since $\varepsilon_{\mathrm{Ma}} \le \varepsilon_{\mathrm{Mc}}$: $B_{\sqrt{}}^{\mathrm{Ma}} = \hat{L} + \sqrt{\varepsilon_{\mathrm{Ma}}/2} \le \hat{L} + \sqrt{\varepsilon_{\mathrm{Mc}}/2} = B_{\sqrt{}}^{\mathrm{Mc}}$, with strict inequality for $n_1 \ge 2$. Hence the full chain:
+\[
+B_{\kl}^{\mathrm{Ma}} \le B_{\sqrt{}}^{\mathrm{Ma}} \le B_{\sqrt{}}^{\mathrm{Mc}}.
+\]
+
+\emph{Step~3 (Non-vacuity).} The comparison chain is a purely analytic inequality; non-vacuity requires a concrete witness $(P, Q, S, \delta)$ for which the certified value is $<1$. Section~\ref{sec:empirical} provides this theorem-level witness via the explicit five-configuration family $\Lambda_{\mathrm{Img}}^{(5)}$, where all five displayed formal certificates satisfy $B_{\mathrm{cert}}<1$. The broader 80-configuration ImageNet sweep is retained as supplementary plug-in evidence, with tightest plug-in value $B = 0.147$ for ConvNeXt-Large.
+\end{proof}
+
+% ============================================================
+\section{Kendall $\tau$ Lower Bound}
+
+\begin{theorem}[Audit-certified Kendall tau lower bound]
+\label{thm:kendall}
+Let $T \sim \mathcal D^{n_2}$ be an audit sample independent of $(S_0,S_1)$. Let $U$ denote any auxiliary non-audit randomness independent of $T$ conditional on $(S_0,S_1)$, and let $V$ denote any auxiliary audit-computation randomness independent of $T$ conditional on $(S_0,S_1,U)$. Let $\Lambda=\{\lambda_1,\dots,\lambda_M\}$ be a fixed finite family with $M\ge 2$. For each $\lambda\in\Lambda$, let $B_\lambda$ be a certificate value measurable with respect to $(S_0,S_1,U)$, and let $I_\lambda=[\ell_\lambda,u_\lambda]$ be an interval measurable with respect to $(S_0,S_1,U,T,V)$. Assume there is an event $E_{\mathrm{audit}}$, measurable with respect to $(S_0,S_1,U,T,V)$, such that
+\[
+\Pr(E_{\mathrm{audit}}\mid S_0,S_1,U)\ge 1-\alpha
+\]
+and, on $E_{\mathrm{audit}}$,
+\[
+L_{\mathcal D}(Q_\lambda)\in I_\lambda
+\qquad\text{for all }\lambda\in\Lambda.
+\]
+If ties occur among the certificate values or among the true risks, fix any deterministic tie-breaking rule independent of $T$ and use the resulting strict total orders when defining Kendall's $\tau_a$.
+
+Let
+\[
+N:=\binom{M}{2},
+\]
+and let $C$ be the number of unordered pairs $\{\lambda,\lambda'\}\subset\Lambda$ such that either
+\[
+B_\lambda < B_{\lambda'} \quad\text{and}\quad u_\lambda < \ell_{\lambda'},
+\]
+or
+\[
+B_{\lambda'} < B_\lambda \quad\text{and}\quad u_{\lambda'} < \ell_\lambda.
+\]
+Then on $E_{\mathrm{audit}}$,
+\[
+\tau_a(B,L_{\mathcal D}) \ge \frac{2C}{N}-1.
+\]
+In particular, if $C=N$, then
+\[
+\tau_a(B,L_{\mathcal D})=1.
+\]
+\end{theorem}
+
+\begin{proof}
+On $E_{\mathrm{audit}}$, every counted pair is certified concordant. Indeed, if
+\[
+B_\lambda < B_{\lambda'} \quad\text{and}\quad u_\lambda < \ell_{\lambda'},
+\]
+then
+\[
+L_{\mathcal D}(Q_\lambda)\le u_\lambda < \ell_{\lambda'}\le L_{\mathcal D}(Q_{\lambda'}),
+\]
+so the certificate order agrees with the true-risk order. The symmetric case
+\[
+B_{\lambda'} < B_\lambda \quad\text{and}\quad u_{\lambda'} < \ell_\lambda
+\]
+is identical.
+
+Hence at least $C$ pairs are concordant. In the worst case, we pessimize every uncounted pair to discordant (contribution $-1$) after the fixed deterministic tie-breaking; counted pairs contribute $+1$. This gives $\#\mathrm{concordant}\ge C$ and $\#\mathrm{discordant}\le N-C$. Since the total number of unordered pairs is $N$, Kendall's $\tau_a$ satisfies
+\[
+\tau_a(B,L_{\mathcal D})
+=
+\frac{\#\mathrm{concordant}-\#\mathrm{discordant}}{N}
+\ge
+\frac{C-(N-C)}{N}
+=
+\frac{2C}{N}-1.
+\]
+If $C=N$, then every pair is certified concordant, so $\tau_a(B,L_{\mathcal D})=1$.
+\end{proof}
+
+\begin{definition}[Criterion~3 at threshold $\tau_0$]
+\label{def:criterion3}
+Fix a finite family $\Lambda$ with $|\Lambda|\ge 2$. We say that the predictive-tightness criterion is satisfied at threshold $\tau_0\in[-1,1]$ if
+\[
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D})\ge \tau_0.
+\]
+For the explicit witness families in Section~\ref{sec:empirical}, the two thresholds used in the manuscript are
+\[
+\tau_0^{(5)}:=0.8
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(5)},
+\qquad
+\tau_0^{(4)}:=1
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(4)}.
+\]
+\end{definition}
+
+% ============================================================
+\section{Direct Monotonicity}
+
+For a hyperparameter grid $\Lambda$ with associated posteriors $\{Q_\lambda\}_{\lambda \in \Lambda}$, we write $\KL_{ub}(\lambda) := \KL_{ub}(Q_\lambda)$ and $B_{\mathrm{cert}}(\lambda) := B_{\mathrm{cert}}(Q_\lambda)$ as shorthand.
+When the numerical tolerance used in the certificate depends on $\lambda$, we write
+\[
+B_{\mathrm{cert}}(\lambda)
+=
+\klinv\!\left(p_{\mathrm{cert}}(\lambda),\,\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)\right)
++
+\eta_{num}(\lambda).
+\]
+
+\begin{theorem}[Direct monotonicity]
+\label{thm:monotonicity}
+Assume
+\[
+p_{\mathrm{cert}}(\lambda) < p_{\mathrm{cert}}(\lambda') < 1,
+\qquad
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda) \le \varepsilon_{pb}^{\mathrm{cert}}(Q_{\lambda'}),
+\qquad
+\eta_{num}(\lambda) \le \eta_{num}(\lambda').
+\]
+Then $B_{\mathrm{cert}}(\lambda) < B_{\mathrm{cert}}(\lambda')$.
+\end{theorem}
+
+\begin{proof}
+\emph{Step~1 (Strict monotonicity in the first argument).} Since $\KL_{ub}(\lambda)\ge 0$ and $C(n_1,\delta_{pb})=\ln(2\sqrt{n_1}/\delta_{pb})>0$ for all $n_1\ge 1$ and $\delta_{pb}\in(0,1)$, we have
+$\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)=(\KL_{ub}(\lambda)+C(n_1,\delta_{pb}))/n_1>0$. Theorem~\ref{thm:mono-p} therefore gives
+\[
+\klinv(p_{\mathrm{cert}}(\lambda),\; \varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)) < \klinv(p_{\mathrm{cert}}(\lambda'),\; \varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)).
+\]
+
+\emph{Step~2 (Weak monotonicity in the second argument).} By Theorem~\ref{thm:mono-eps},
+\[
+\klinv(p_{\mathrm{cert}}(\lambda'),\; \varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)) \le \klinv(p_{\mathrm{cert}}(\lambda'),\; \varepsilon_{pb}^{\mathrm{cert}}(Q_{\lambda'})).
+\]
+
+Combining Steps~1 and~2 yields
+\[
+\klinv(p_{\mathrm{cert}}(\lambda), \varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)) < \klinv(p_{\mathrm{cert}}(\lambda'), \varepsilon_{pb}^{\mathrm{cert}}(Q_{\lambda'})).
+\]
+Adding $\eta_{num}(\lambda)$ to the left and $\eta_{num}(\lambda')$ to the right preserves the strict inequality because $\eta_{num}(\lambda) \le \eta_{num}(\lambda')$. Therefore $B_{\mathrm{cert}}(\lambda) < B_{\mathrm{cert}}(\lambda')$.
+\end{proof}
+
+% ============================================================
+\section{Master Theorem}
+
+\begin{theorem}[Certified sample-split Gibbs framework for all three criteria]
+\label{thm:master}
+Let $T\sim\mathcal D^{n_2}$ be an audit sample independent of $(S_0,S_1)$, and let $\Lambda=\{\lambda_1,\dots,\lambda_M\}$ be a fixed finite family with $M\ge 2$. For each $\lambda\in\Lambda$, let:
+\begin{itemize}
+    \item $P_\lambda=P_\lambda(S_0)$ be a prior independent of $(S_1,T)$,
+    \item $Q_\lambda=\mathcal Q_\lambda(S_0,S_1)$ be a measurable posterior-selection rule,
+    \item $\mathrm{KL}_{ub}(\lambda)\ge \mathrm{KL}(Q_\lambda\|P_\lambda)$ be a certified upper bound,
+    \item $B_{\mathrm{cert}}(\lambda)$ be the formal numerical certificate envelope from Corollary~\ref{cor:certificate-numerical},
+    \item $I_\lambda=[\ell_\lambda,u_\lambda]$ be an audit interval satisfying the hypothesis of Theorem~\ref{thm:kendall}.
+\end{itemize}
+
+For each $\lambda\in\Lambda$, allocate PAC-Bayes, Monte Carlo, and numerical failure budgets $\delta_{pb,\lambda}$, $\delta_{mc,\lambda}$, and $\delta_{num,\lambda}$. Let $\alpha$ be the audit failure budget, and define
+\[
+\Delta
+:=
+\sum_{\lambda\in\Lambda}\bigl(\delta_{pb,\lambda}+\delta_{mc,\lambda}+\delta_{num,\lambda}\bigr)
++
+\alpha.
+\]
+
+Assume all certificate computations and audit-interval computations are polynomial-time in the problem parameters. Then with probability at least $1-\Delta$ over $S_1$, all certificate-computation randomness, the audit sample $T$, and all audit-interval computation randomness, conditional on $S_0$, the following hold simultaneously:
+
+\begin{enumerate}
+    \item[\textup{(I)}] \textbf{Formal non-vacuity.}
+    For every $\lambda\in\Lambda$,
+\[
+L_{\mathcal D}(Q_\lambda)\le B_{\mathrm{cert}}(\lambda).
+\]
+    Consequently, if the computed values satisfy
+    \[
+    B_{\mathrm{cert}}(\lambda)<1
+    \qquad\text{for all }\lambda\in\Lambda,
+    \]
+    then the entire family is formally non-vacuous.
+
+    \item[\textup{(II)}] \textbf{Polynomial-time certificate evaluation.}
+    All numerical certificate values $B_{\mathrm{cert}}^{num}(\lambda)$ and all audit intervals $I_\lambda$ are computable in polynomial time.
+
+    \item[\textup{(III)}] \textbf{Certified predictive tightness.}
+    Let $C$ be the number of certified concordant pairs from Theorem~\ref{thm:kendall}. Then
+    \[
+    \tau_a(B_{\mathrm{cert}},L_{\mathcal D})
+    \ge
+    \frac{2C}{\binom{|\Lambda|}{2}}-1.
+    \]
+    In particular, if every pair is certified concordant, then
+    \[
+    \tau_a(B_{\mathrm{cert}},L_{\mathcal D})=1.
+    \]
+    Therefore the realized family satisfies Criterion~3 at every threshold $\tau_0$ with
+    \[
+    \tau_0\le \frac{2C}{\binom{|\Lambda|}{2}}-1
+    \]
+    in the sense of Definition~\ref{def:criterion3}.
+\end{enumerate}
+
+Consequently, any explicit realized family $\Lambda$ for which all computed formal certificates are strictly below $1$ and for which the audit-certified Kendall lower bound meets the chosen threshold $\tau_0$ is a rigorous witness family for the three closure criteria.
+\end{theorem}
+
+\begin{proof}
+For each $\lambda\in\Lambda$, let $E_{pb,\lambda}$ denote the PAC-Bayes-kl event from Theorem~\ref{thm:pac-bayes-kl} applied to the selected posterior-selection rule $Q_\lambda$, with failure probability at most $\delta_{pb,\lambda}$. Let $E_{mc,\lambda}$ denote the Monte Carlo event from Theorem~\ref{thm:certificate}, with failure probability at most $\delta_{mc,\lambda}$, and let $E_{num,\lambda}$ denote the numerical-certification event from Corollary~\ref{cor:certificate-numerical}, with failure probability at most $\delta_{num,\lambda}$.
+Let $U$ denote the aggregate certificate-computation randomness appearing in the realized certificate values $\{B_{\mathrm{cert}}(\lambda):\lambda\in\Lambda\}$. Let $E_{\mathrm{audit}}$ be the simultaneous audit event from Theorem~\ref{thm:kendall}, satisfying
+\[
+\Pr(E_{\mathrm{audit}}^c\mid S_0,S_1,U)\le \alpha.
+\]
+
+On the event
+\[
+E
+:=
+\Bigl(\bigcap_{\lambda\in\Lambda} E_{pb,\lambda}\Bigr)
+\cap
+\Bigl(\bigcap_{\lambda\in\Lambda} E_{mc,\lambda}\Bigr)
+\cap
+\Bigl(\bigcap_{\lambda\in\Lambda} E_{num,\lambda}\Bigr)
+\cap
+E_{\mathrm{audit}},
+\]
+Corollary~\ref{cor:certificate-numerical} gives
+\[
+L_{\mathcal D}(Q_\lambda)\le B_{\mathrm{cert}}(\lambda)
+\qquad\text{for all }\lambda\in\Lambda.
+\]
+This proves part \textup{(I)}.
+
+Part \textup{(II)} is immediate from Theorem~\ref{thm:polytime} together with the assumed polynomial-time computability of the audit intervals.
+
+For part \textup{(III)}, Theorem~\ref{thm:kendall} applies on $E_{\mathrm{audit}}$, hence on $E$, and gives
+\[
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D})
+\ge
+\frac{2C}{\binom{|\Lambda|}{2}}-1.
+\]
+
+Finally, by the union bound and the tower property,
+\[
+\Pr(E^c\mid S_0)
+\le
+\sum_{\lambda\in\Lambda}\bigl(\delta_{pb,\lambda}+\delta_{mc,\lambda}+\delta_{num,\lambda}\bigr)
++
+\Pr(E_{\mathrm{audit}}^c\mid S_0)
+\le
+\sum_{\lambda\in\Lambda}\bigl(\delta_{pb,\lambda}+\delta_{mc,\lambda}+\delta_{num,\lambda}\bigr)
++
+\alpha
+=
+\Delta.
+\]
+Therefore
+\[
+\Pr(E\mid S_0)\ge 1-\Delta.
+\]
+\end{proof}
+
+\begin{remark}[Familywise confidence allocation]
+\label{rem:tighter}
+If one targets a familywise confidence level $1-\Delta_{\mathrm{target}}$, it suffices to choose budgets satisfying
+\[
+\sum_{\lambda\in\Lambda}\bigl(\delta_{pb,\lambda}+\delta_{mc,\lambda}+\delta_{num,\lambda}\bigr)
++
+\alpha
+\le
+\Delta_{\mathrm{target}}.
+\]
+Decreasing these budgets may enlarge the formal certificates through the PAC-Bayes and Monte Carlo tolerances, so the certificates should then be recomputed with the new allocation. The proof structure is unchanged.
+\end{remark}
+
+
+I read the full proof. My overall assessment is: the central PAC-Bayes certificate argument is mostly sound **provided the stated measurability, independence, and certified-numerics assumptions are made explicit**. However, there are several issues that should be fixed before the proof is rigorous. Some are local technicalities; a few are substantive enough to affect what can be claimed from computed values.
+
+## Main issues
+
+### 1. There is a definite false statement about boundary KL at (p=1)
+
+In the proof of the comparison theorem, the text says:
+
+[
+\klinv(1,\varepsilon)=1
+\quad\text{since}\quad
+\kl(1|q)=+\infty \text{ for } q<1.
+]
+
+The conclusion (\klinv(1,\varepsilon)=1) is correct, but the justification is false.
+
+For Bernoulli KL,
+
+[
+\kl(1|q)=\ln\frac{1}{q},
+]
+
+which is finite for every (q\in(0,1]), and infinite only at (q=0). The reason (\klinv(1,\varepsilon)=1) is instead that the definition restricts the feasible set to
+
+[
+q\in[p,1]=[1,1],
+]
+
+so the only admissible (q) is (q=1).
+
+A corrected sentence would be:
+
+```latex
+The case \(p=1\) is immediate because the feasible set in the definition of
+\(\klinv(1,\varepsilon)\) is \([1,1]\), hence \(\klinv(1,\varepsilon)=1\).
+Thus \(1<1+\sqrt{\varepsilon/2}\) for \(\varepsilon>0\).
+```
+
+This is local and does not invalidate the comparison theorem, but it should be corrected.
+
+---
+
+### 2. The boundary conventions for (\kl) are under-specified
+
+The setup defines
+
+[
+\kl(p|q)
+========
+
+p\ln(p/q)+(1-p)\ln((1-p)/(1-q))
+]
+
+with the convention (0\ln 0:=0). That is not enough to handle all boundary cases used later.
+
+For example:
+
+[
+\kl(0|0),\qquad
+\kl(1|1),\qquad
+\kl(p|1)\text{ for }p<1,\qquad
+\kl(p|0)\text{ for }p>0
+]
+
+all require precise extended-real conventions. The proof uses facts such as
+
+[
+\kl(p|q)\to+\infty \quad\text{as } q\uparrow 1,\ p<1,
+]
+
+and (\klinv(1,\varepsilon)=1). These are standard, but the conventions should be stated explicitly.
+
+I would add something like:
+
+```latex
+We use the usual lower-semicontinuous extension of Bernoulli KL to
+\([0,1]^2\):
+\[
+\kl(0\|q)=\ln\frac1{1-q},\quad q<1,
+\]
+\[
+\kl(1\|q)=\ln\frac1q,\quad q>0,
+\]
+\[
+\kl(p\|0)=+\infty \text{ for } p>0,\qquad
+\kl(p\|1)=+\infty \text{ for } p<1,
+\]
+and \(\kl(0\|0)=\kl(1\|1)=0\).
+```
+
+This will make the monotonicity and comparison arguments cleaner.
+
+---
+
+### 3. The Monte Carlo theorem needs (\varepsilon_{mc}>0), or an exact-computation exception
+
+The setup allows
+
+[
+\varepsilon_{mc}\ge 0,
+]
+
+but Theorem `certificate` assumes
+
+[
+m \ge \frac{\ln(2/\delta_{mc})}{2\varepsilon_{mc}^2}.
+]
+
+This only makes sense for (\varepsilon_{mc}>0). If (\varepsilon_{mc}=0), Hoeffding cannot give exact equality from finitely many Monte Carlo samples.
+
+You should either require
+
+[
+\varepsilon_{mc}>0,\qquad \delta_{mc}\in(0,1),
+]
+
+or explicitly split off the exact-computation case:
+
+```latex
+Assume either \(\varepsilon_{mc}>0\) and
+\(m\ge \lceil \ln(2/\delta_{mc})/(2\varepsilon_{mc}^2)\rceil\), or
+\(\varepsilon_{mc}=0\) and \(\hat L_{S_1}(Q)\) is computed exactly.
+```
+
+Similarly, the theorem should specify (\delta_{pb},\delta_{mc}\in(0,1)).
+
+---
+
+### 4. The numerical certificate notation is internally confusing and affects non-vacuity/ranking claims
+
+You define:
+
+[
+B_{\mathrm{ana}}(Q)=\klinv(p_{\mathrm{cert}},\varepsilon_{pb}^{\mathrm{cert}}(Q)),
+]
+
+then a numerical value satisfying
+
+[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}^{num}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num},
+]
+
+and then define the formal envelope
+
+[
+B_{\mathrm{cert}}(Q):=B_{\mathrm{ana}}(Q)+\eta_{num}.
+]
+
+This is mathematically consistent, but it creates two practical problems.
+
+First, (B_{\mathrm{cert}}(Q)) is not directly computed unless (B_{\mathrm{ana}}) is known exactly. The computable object is (B_{\mathrm{cert}}^{num}(Q)). Since
+
+[
+L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q)\le B_{\mathrm{cert}}^{num}(Q),
+]
+
+the returned numerical upper endpoint (B_{\mathrm{cert}}^{num}) is already a valid certificate on the high-probability event. So for formal non-vacuity, the clean statement is:
+
+[
+B_{\mathrm{cert}}^{num}(Q)<1
+\quad\Longrightarrow\quad
+L_{\mathcal D}(Q)<1.
+]
+
+The master theorem instead says non-vacuity follows if the computed values satisfy
+
+[
+B_{\mathrm{cert}}(\lambda)<1.
+]
+
+But (B_{\mathrm{cert}}) is the exact analytic value plus (\eta_{num}), not necessarily what the routine returns. If you want to use the formal envelope (B_{\mathrm{cert}}), then from the returned value you only know
+
+[
+B_{\mathrm{cert}}(Q)
+====================
+
+B_{\mathrm{ana}}(Q)+\eta_{num}
+\in
+[B_{\mathrm{cert}}^{num}(Q),\ B_{\mathrm{cert}}^{num}(Q)+\eta_{num}].
+]
+
+Thus a computable sufficient condition for the formal envelope to be below (1) is
+
+[
+B_{\mathrm{cert}}^{num}(Q)+\eta_{num}<1.
+]
+
+But this is stronger than simply (B_{\mathrm{cert}}^{num}(Q)<1), and it is not what the text currently says.
+
+Second, the Kendall/ranking results are stated for (B_{\mathrm{cert}}), while in practice one usually has (B_{\mathrm{cert}}^{num}). The ordering of (B_{\mathrm{cert}}) need not be the same as the ordering of (B_{\mathrm{cert}}^{num}) unless there is a certified margin. For example, since
+
+[
+B_{\mathrm{cert}}(\lambda)
+\in
+[B_{\mathrm{cert}}^{num}(\lambda),,
+B_{\mathrm{cert}}^{num}(\lambda)+\eta_{num,\lambda}],
+]
+
+a sufficient condition for certifying
+
+[
+B_{\mathrm{cert}}(\lambda)<B_{\mathrm{cert}}(\lambda')
+]
+
+from numerical outputs is
+
+[
+B_{\mathrm{cert}}^{num}(\lambda)+\eta_{num,\lambda}
+<
+B_{\mathrm{cert}}^{num}(\lambda').
+]
+
+The remark says ordering transfers when the ordering margin exceeds (\eta_{num}), but the precise margin condition should be stated, especially if (\eta_{num}) depends on (\lambda).
+
+The cleanest repair is probably to use (B_{\mathrm{cert}}^{num}) as the actual certified bound throughout the master theorem and Kendall theorem. It is measurable, computable, and valid on the numerical event. Then the formal envelope (B_{\mathrm{ana}}+\eta_{num}) can remain a proof device.
+
+---
+
+### 5. The PAC-Bayes theorem application is correct in spirit, but the conditional structure should be stated more explicitly
+
+The certificate theorem conditions on (S_0), then applies PAC-Bayes to (S_1). This is the right idea.
+
+However, Theorem `pac-bayes-kl` is stated for a prior (P) independent of (S_1) and a posterior kernel from (S_1) to distributions on (\Theta). In the actual setup,
+
+[
+P=P(S_0),
+\qquad
+Q=\mathcal Q(S_0,S_1).
+]
+
+This is valid after conditioning on (S_0), but the proof should say explicitly:
+
+For (D^{|S_0|})-almost every realization of (S_0), (P(S_0)) is fixed, and the map
+
+[
+S_1\mapsto \mathcal Q(S_0,S_1)
+]
+
+is a measurable posterior kernel. Therefore Theorem `pac-bayes-kl` applies conditionally on that (S_0).
+
+The proof currently says this informally, but the theorem statement would be stronger if it included the needed measurability assumptions:
+
+```latex
+Assume that for almost every \(S_0\), the map
+\(S_1\mapsto \mathcal Q(S_0,S_1)\) is a measurable stochastic kernel.
+```
+
+Also, since conditional probability statements are only defined up to null sets, statements such as
+
+[
+\Pr(E_{pb}\mid S_0)\ge 1-\delta_{pb}
+]
+
+should technically mean “for almost every (S_0).”
+
+---
+
+### 6. The finite-grid master theorem must be careful about post-hoc family selection
+
+The master theorem assumes
+
+[
+\Lambda={\lambda_1,\dots,\lambda_M}
+]
+
+is a fixed finite family. That is essential.
+
+If the displayed empirical witness family is selected after looking at the audit sample (T), then Theorem `kendall` and the master theorem do not directly apply. The audit intervals would then be used both for selection and validation, and the stated conditional guarantee would not automatically cover that adaptive choice.
+
+If the family is selected using only (S_0,S_1) and certificate-side randomness (U), but not (T), then the theorem can likely be extended by conditioning on the selected family. But that extension should be stated.
+
+If the family is selected from a larger sweep after inspecting audit intervals, then the rigorous route is to include the whole sweep in the simultaneous audit event and union bound over it, or use a separate selection/validation split.
+
+So the line
+
+> any explicit realized family (\Lambda) for which all computed formal certificates are strictly below (1) and for which the audit-certified Kendall lower bound meets the chosen threshold (\tau_0) is a rigorous witness family
+
+is only valid if that realized family was fixed in advance or selected by a procedure already covered by the probability statement.
+
+A safer version would be:
+
+```latex
+Consequently, any finite family \(\Lambda\) fixed independently of the audit
+sample \(T\), or selected by a rule measurable with respect to
+\((S_0,S_1,U)\) and included in the simultaneous audit guarantee, is a
+rigorous witness family whenever the certified non-vacuity and Kendall
+conditions hold.
+```
+
+---
+
+### 7. The master theorem should restate the independence assumptions needed for the audit theorem
+
+The setup says certificate-side randomness is independent of (T) conditional on ((S_0,S_1)). Theorem `kendall` also introduces audit-computation randomness (V) independent of (T) conditional on ((S_0,S_1,U)).
+
+In the master theorem, you define (U) and invoke Theorem `kendall`, but the master theorem itself does not clearly restate:
+
+[
+U \perp T \mid (S_0,S_1),
+]
+
+and
+
+[
+V \perp T \mid (S_0,S_1,U).
+]
+
+The first is stated in the initial setup, but the master theorem is not self-contained without it. The second is not clearly stated in the setup.
+
+The proof of Theorem `kendall` itself only uses the audit event, not independence, but the independence assumptions are part of the theorem’s hypotheses and are needed for typical audit-interval constructions. I would add them to the master theorem statement.
+
+---
+
+### 8. The polynomial-time theorem assumes certified real arithmetic, but the bisection proof needs more detail
+
+The runtime statement says that (\klinv) can be computed by bisection in
+
+[
+O(\log_2(1/\eta_{num}))
+]
+
+steps. This is fine at a high level, but a rigorous certified numerical theorem needs to address several details.
+
+First, there is a boundary case:
+
+[
+p_{\mathrm{cert}}=1.
+]
+
+Then (\klinv(1,\varepsilon)=1), and bisection on ([1,1]) should simply return (1).
+
+Second, for (p_{\mathrm{cert}}<1), the bisection should maintain a certified bracket
+
+[
+q_{\mathrm{lo}}\le B_{\mathrm{ana}}\le q_{\mathrm{hi}},
+]
+
+where (q_{\mathrm{lo}}) is feasible and (q_{\mathrm{hi}}) is infeasible, or at least where (q_{\mathrm{hi}}) is a certified upper endpoint. With inexact arithmetic, deciding whether
+
+[
+\kl(p|q_{\mathrm{mid}})\le \varepsilon
+]
+
+requires interval arithmetic or outward rounding. Otherwise the routine may return an endpoint that is not actually certified.
+
+Third, the bit complexity depends not only on (\log(1/\eta_{num})), but also on the magnitudes and separations of the numbers being evaluated, especially near (q=1), (p=0), or (p=1). The final sentence about the bit model gestures at this, but the proof does not show that the stated precision
+
+[
+b_\lambda=O(\log(n_1/\delta)+\log(1/\eta_{num,\lambda}))
+]
+
+is always sufficient. It may also need dependence on the bit size of (\KL_{ub}), on lower bounds away from problematic endpoints, or on a certified interval-arithmetic implementation.
+
+A modest fix is to phrase the polynomial-time result as conditional on a certified bisection oracle for Bernoulli KL, or to include a short interval-arithmetic argument.
+
+---
+
+### 9. The comparison theorem compares idealized bounds, not necessarily the actual implemented certificate
+
+The comparison section defines
+
+[
+B_{\kl}^{\mathrm{Ma}}
+=====================
+
+\klinv(\hat L_{S_1}(Q),\varepsilon_{\mathrm{Ma}}),
+]
+
+where (\hat L_{S_1}(Q)) and (\KL(Q|P)) are exact.
+
+But the actual certificate in Theorem `certificate` uses
+
+[
+p_{\mathrm{cert}}
+=================
+
+\min{1,\hat L_{S_1}^{(m)}(Q)+\varepsilon_{mc}},
+]
+
+and
+
+[
+\KL_{ub}(Q)\ge \KL(Q|P),
+]
+
+plus numerical tolerance (\eta_{num}).
+
+So the comparison theorem proves a valid analytic fact about the ideal PAC-Bayes-kl inversion versus its square-root relaxation, but it does not directly prove that the implemented (B_{\mathrm{cert}}) is tighter than an implemented square-root certificate unless both are built using the same conservative inputs.
+
+A precise implemented comparison would define
+
+[
+B_{\kl,\mathrm{cert}}
+=====================
+
+\klinv(p_{\mathrm{cert}},\varepsilon_{pb}^{\mathrm{cert}})
++\eta_{num},
+]
+
+and
+
+[
+B_{\sqrt{},\mathrm{cert}}
+=========================
+
+p_{\mathrm{cert}}+\sqrt{\varepsilon_{pb}^{\mathrm{cert}}/2}
+]
+
+or perhaps clipped at (1). Then the same Pinsker argument gives
+
+[
+\klinv(p_{\mathrm{cert}},\varepsilon_{pb}^{\mathrm{cert}})
+\le
+p_{\mathrm{cert}}+\sqrt{\varepsilon_{pb}^{\mathrm{cert}}/2},
+]
+
+but after adding (\eta_{num}), strict comparison requires accounting for that numerical slack.
+
+---
+
+### 10. The strict comparison statement should mention clipping if the square-root bound is clipped in practice
+
+The theorem proves
+
+[
+\klinv(p,\varepsilon)
+\le
+p+\sqrt{\varepsilon/2},
+]
+
+with strict inequality for (\varepsilon>0). This is correct for the untruncated square-root expression.
+
+But many PAC-Bayes risk certificates are reported as
+
+[
+\min\left{1,\ p+\sqrt{\varepsilon/2}\right}.
+]
+
+If that clipped version is used, then strictness can fail at (p=1), because both sides equal (1). For (p<1) and finite (\varepsilon>0), (\klinv(p,\varepsilon)<1), so the clipped square-root bound is still strictly larger unless the clip itself equals a value above (\klinv). But the (p=1) case is a genuine exception.
+
+So the theorem is fine as written for the untruncated square-root relaxation, but the manuscript should not silently switch to a clipped square-root certificate while retaining the same strictness statement.
+
+---
+
+## Local proof checks
+
+### Monotonicity of (\kl(p|q)) in (q)
+
+The argument is correct for (p\in(0,1)). The derivative is
+
+[
+\frac{\partial}{\partial q}\kl(p|q)
+===================================
+
+# -\frac pq+\frac{1-p}{1-q}
+
+\frac{q-p}{q(1-q)},
+]
+
+which is positive for (q>p).
+
+For (p=0),
+
+[
+\kl(0|q)=-\ln(1-q),
+]
+
+which is strictly increasing. The proof is fine once the boundary conventions are made explicit.
+
+---
+
+### Monotonicity of (\klinv) in (\varepsilon)
+
+The weak monotonicity proof is correct.
+
+The strict monotonicity proof is also correct for (p<1) and finite (\varepsilon<\varepsilon'). It relies on the fact that for (p<1),
+
+[
+q\mapsto \kl(p|q)
+]
+
+is continuous and strictly increasing on ([p,1)), with limit (+\infty) as (q\uparrow 1). Hence (\klinv(p,\varepsilon)) is the unique (q\in[p,1)) satisfying
+
+[
+\kl(p|q)=\varepsilon.
+]
+
+This should maybe be stated as a separate well-definedness lemma for (\klinv).
+
+---
+
+### Monotonicity of (\klinv) in (p)
+
+The theorem appears correct. The proof is mostly fine, but it would benefit from cleaner boundary handling.
+
+For fixed (q), the derivative
+
+[
+\frac{\partial}{\partial p}\kl(p|q)
+===================================
+
+\ln\frac{p(1-q)}{q(1-p)}
+]
+
+is negative for (p<q), so (p\mapsto\kl(p|q)) decreases on the upper-tail branch (p<q). This supports the key comparison.
+
+The proof should explicitly handle trivial boundary cases such as (p=p'=1) in the weak monotonicity part, because the derivative argument is only written for (p\in(0,q)).
+
+---
+
+### Certificate correctness theorem
+
+The main proof is good.
+
+The PAC-Bayes event gives
+
+[
+\kl(\hat L_{S_1}(Q)|L_{\mathcal D}(Q))
+\le
+\varepsilon_{pb}(Q).
+]
+
+The proof correctly handles both cases:
+
+1. (L_{\mathcal D}(Q)\ge \hat L_{S_1}(Q)), where (L_{\mathcal D}(Q)) is feasible for (\klinv).
+2. (L_{\mathcal D}(Q)<\hat L_{S_1}(Q)), where the trivial inequality
+   [
+   L_{\mathcal D}(Q)\le \hat L_{S_1}(Q)\le \klinv(\hat L_{S_1}(Q),\varepsilon_{pb})
+   ]
+   suffices.
+
+The Monte Carlo step is also correct:
+
+conditional on ((S_0,S_1)), the variables
+
+[
+\hat L_{S_1}(h_{\theta_j})
+]
+
+are i.i.d., bounded in ([0,1]), and have mean (\hat L_{S_1}(Q)). Hoeffding gives
+
+[
+\Pr\left(
+\left|
+\hat L_{S_1}^{(m)}(Q)-\hat L_{S_1}(Q)
+\right|>\varepsilon_{mc}
+\mid S_0,S_1
+\right)
+\le
+\delta_{mc}.
+]
+
+Then the tower property gives the conditional bound given (S_0). No independence between the PAC-Bayes event and the Monte Carlo event is needed; the union bound is enough.
+
+The fixes needed here are mainly the (\varepsilon_{mc}>0) issue and explicit measurability/conditioning language.
+
+---
+
+### Pinsker and strict Pinsker lemmas
+
+The Pinsker proof is correct.
+
+The strict upper-tail Pinsker proof is also correct. The derivative computation is
+
+[
+h_p'(q)
+=======
+
+# -\frac pq+\frac{1-p}{1-q}-4(q-p)
+
+# (q-p)\left(\frac{1}{q(1-q)}-4\right)
+
+\frac{(q-p)(2q-1)^2}{q(1-q)}.
+]
+
+For (q>p), this is nonnegative and positive except possibly at (q=1/2), an isolated point. Therefore the integral from (p) to (q) is strictly positive. This proves
+
+[
+\kl(p|q)>2(q-p)^2
+]
+
+for (q>p), (p<1). The (q=1) case is infinite for (p<1), and (p=1) is vacuous.
+
+This section is solid.
+
+---
+
+### Comparison theorem
+
+The inequality
+
+[
+\klinv(p,\varepsilon)
+\le
+p+\sqrt{\varepsilon/2}
+]
+
+is correct. The equality analysis is also correct after fixing the (p=1) justification.
+
+One nuance: the theorem title includes “non-vacuity,” but the proof of non-vacuity relies on an external empirical Section `sec:empirical`. That is acceptable only if that section contains fully certified numerical values, not merely plug-in estimates. The proof itself does not establish a concrete non-vacuous witness without those external certified computations.
+
+---
+
+### Kendall (\tau) theorem
+
+The deterministic implication is correct.
+
+On the audit event, if
+
+[
+B_\lambda<B_{\lambda'}
+\quad\text{and}\quad
+u_\lambda<\ell_{\lambda'},
+]
+
+then
+
+[
+L_{\mathcal D}(Q_\lambda)
+\le
+u_\lambda
+<
+\ell_{\lambda'}
+\le
+L_{\mathcal D}(Q_{\lambda'}),
+]
+
+so that pair is concordant. Counting at least (C) concordant pairs and pessimizing all others as discordant gives
+
+[
+\tau_a
+\ge
+\frac{C-(N-C)}{N}
+=================
+
+\frac{2C}{N}-1.
+]
+
+That part is fine.
+
+The only concern is terminology around ties. Standard Kendall (\tau_a) does not usually require deterministic tie-breaking; tied pairs are handled in a specific way depending on the variant. Your proof is really about Kendall correlation after deterministic tie-breaking, while using (\tau_a) notation. That is okay if explicitly defined, but the manuscript should say something like:
+
+```latex
+Throughout, \(\tau_a\) denotes Kendall's pairwise concordance score after
+applying the fixed deterministic tie-breaking rule.
+```
+
+Otherwise readers may object that this is not the standard tie convention.
+
+---
+
+### Direct monotonicity theorem
+
+The proof is correct under the stated assumptions.
+
+Because
+
+[
+p_{\mathrm{cert}}(\lambda)<p_{\mathrm{cert}}(\lambda')<1
+]
+
+and
+
+[
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)>0,
+]
+
+strict monotonicity in the first argument gives
+
+[
+\klinv(p_{\mathrm{cert}}(\lambda),\varepsilon_\lambda)
+<
+\klinv(p_{\mathrm{cert}}(\lambda'),\varepsilon_\lambda).
+]
+
+Weak monotonicity in the second argument then gives
+
+[
+\klinv(p_{\mathrm{cert}}(\lambda'),\varepsilon_\lambda)
+\le
+\klinv(p_{\mathrm{cert}}(\lambda'),\varepsilon_{\lambda'}).
+]
+
+Adding numerical tolerances preserves strictness if
+
+[
+\eta_{num}(\lambda)\le \eta_{num}(\lambda').
+]
+
+This theorem is fine.
+
+---
+
+### Master theorem
+
+The proof structure is correct: define all PAC-Bayes, Monte Carlo, numerical, and audit events; intersect them; use the union bound and tower property.
+
+The main needed fixes are:
+
+1. Restate the independence assumptions for (U,T,V).
+2. Clarify whether (B_{\mathrm{cert}}) or (B_{\mathrm{cert}}^{num}) is the actual certificate used.
+3. Clarify that (\Lambda) must be fixed independently of the audit sample, or that adaptive selection is already covered by the simultaneous guarantee.
+4. Say the conclusion holds with confidence (1-\Delta), not as an unconditional deterministic witness.
+5. If (\delta_{num}=0) for deterministic bisection, then (E_{num,\lambda}) can be omitted, or else defined as the deterministic certified-arithmetic event.
+
+---
+
+## Suggested high-level revision
+
+The proof would be much cleaner if you made the following global choices.
+
+Use the returned certified upper endpoint as the certificate:
+
+[
+\widetilde B_{\mathrm{cert}}(Q):=B_{\mathrm{cert}}^{num}(Q),
+]
+
+with the certified property
+
+[
+B_{\mathrm{ana}}(Q)\le \widetilde B_{\mathrm{cert}}(Q)
+\le B_{\mathrm{ana}}(Q)+\eta_{num}.
+]
+
+Then on the high-probability event,
+
+[
+L_{\mathcal D}(Q)\le \widetilde B_{\mathrm{cert}}(Q).
+]
+
+Use (\widetilde B_{\mathrm{cert}}) in the non-vacuity and Kendall theorems. This avoids the awkward issue that (B_{\mathrm{ana}}+\eta_{num}) is a formal value involving the exact (\klinv), while (B_{\mathrm{cert}}^{num}) is what is actually computed.
+
+Then the master theorem can say:
+
+[
+\widetilde B_{\mathrm{cert}}(\lambda)<1
+\quad\forall\lambda
+]
+
+implies formal non-vacuity, and Kendall concordance can be certified using the actually computed ordering of (\widetilde B_{\mathrm{cert}}).
+
+If you still want a separate formal envelope
+
+[
+B_{\mathrm{cert}}=B_{\mathrm{ana}}+\eta_{num},
+]
+
+then every empirical claim involving its ordering or strict inequality below (1) should use certified intervals such as
+
+[
+B_{\mathrm{cert}}\in
+[B_{\mathrm{cert}}^{num},B_{\mathrm{cert}}^{num}+\eta_{num}].
+]
+
+---
+
+## Bottom line
+
+The core PAC-Bayes-kl certificate proof is essentially correct under the intended assumptions. The most important fixes are:
+
+1. Correct the false claim (\kl(1|q)=+\infty) for (q<1).
+2. Specify full boundary conventions for Bernoulli KL.
+3. Require (\varepsilon_{mc}>0), or explicitly handle exact empirical Gibbs loss computation.
+4. Resolve the distinction between (B_{\mathrm{cert}}^{num}), (B_{\mathrm{ana}}), and (B_{\mathrm{cert}}=B_{\mathrm{ana}}+\eta_{num}).
+5. Make the master theorem self-contained regarding independence, fixed-family assumptions, and certified numerical arithmetic.
+6. Be careful that post-hoc selection of witness configurations using the audit sample is not covered unless the full adaptive procedure is included in the simultaneous guarantee.
+
+With those changes, the proof can be made rigorous.
+
+this is what Claude Opus 4.7 said after feeding exact same proof. Check if these are valid and see if there is an overlap between what you are referring to. Furthermore, provide full latex fixes for the valid criticisms (from whichever side is correct)
+
+I don’t see Claude’s critique text in the message or the attached file. The attached file contains the proof body, so I cannot validate Claude’s specific bullet points yet. Please paste Claude’s comments if you want a line-by-line “valid / invalid / overlap” comparison.
+
+That said, I can verify the proof itself. The valid criticisms I see, and which overlap with my earlier response, are:
+
+| Issue                                                                                                                                                               | Valid? | Overlaps with my earlier critique? | Needs LaTeX patch? |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -----: | ---------------------------------: | -----------------: |
+| Boundary conventions for Bernoulli KL are incomplete                                                                                                                |    Yes |                                Yes |                Yes |
+| False statement (\kl(1|q)=+\infty) for (q<1)                                                                                                                        |    Yes |                                Yes |                Yes |
+| (\varepsilon_{mc}=0) is allowed but Hoeffding sample-size formula divides by (\varepsilon_{mc}^2)                                                                   |    Yes |                                Yes |                Yes |
+| Conditional PAC-Bayes application through (S_0) needs “for a.e. (S_0)” and posterior-kernel measurability                                                           |    Yes |                                Yes |                Yes |
+| Confusion between analytic envelope (B_{\mathrm{ana}}), returned numerical value (B_{\mathrm{cert}}^{num}), and formal slack envelope (B_{\mathrm{ana}}+\eta_{num}) |    Yes |                                Yes |                Yes |
+| Master theorem should use the actually returned certified upper endpoint for non-vacuity/ranking                                                                    |    Yes |                                Yes |                Yes |
+| Master theorem should explicitly require audit independence of (T) for certificate/audit randomness                                                                 |    Yes |                                Yes |                Yes |
+| Post-hoc family selection using audit sample (T) is not automatically covered                                                                                       |    Yes |                                Yes |                Yes |
+| Certified bisection needs exact-real arithmetic, certified interval arithmetic, or an explicit certified inversion oracle                                           |    Yes |                                Yes |                Yes |
+| Comparison theorem compares idealized exact bounds, not automatically implemented MC/numerical certificates                                                         |    Yes |                                Yes |                Yes |
+| Strict comparison may fail for clipped square-root bounds at (p=1)                                                                                                  |    Yes |                                Yes |         Add remark |
+
+Below are copy-pasteable LaTeX fixes. I recommend applying them as a coherent notation change: use (\widehat B_{\mathrm{cert}}) for the **returned certified numerical upper endpoint**. Reserve (B_{\mathrm{ana}}) for the exact analytic kl-inverse and (B_{\mathrm{env}}) for the optional formal slack envelope (B_{\mathrm{ana}}+\eta_{num}).
+
+---
+
+## 1. Replace the Bernoulli KL / (\klinv) definition in Setup
+
+Replace the current paragraph beginning with “The binary KL divergence is…” by:
+
+```latex
+\paragraph{Bernoulli KL and its upper inverse.}
+For \(p,q\in[0,1]\), we use the usual lower-semicontinuous
+extension of the Bernoulli relative entropy
+\[
+\kl(p\|q)
+=
+p\ln\frac{p}{q}
++
+(1-p)\ln\frac{1-p}{1-q}
+\]
+to the boundary of \([0,1]^2\). Explicitly,
+\[
+\kl(0\|q)=\ln\frac{1}{1-q}\quad (0\le q<1),
+\qquad
+\kl(1\|q)=\ln\frac{1}{q}\quad (0<q\le 1),
+\]
+\[
+\kl(p\|0)=+\infty \quad (p>0),
+\qquad
+\kl(p\|1)=+\infty \quad (p<1),
+\]
+and
+\[
+\kl(0\|0)=\kl(1\|1)=0.
+\]
+Equivalently, terms of the form \(0\ln 0\) are interpreted by
+continuity as \(0\), and divisions by zero are interpreted through the
+extended-real boundary values above.
+
+For \(p\in[0,1]\) and finite \(\varepsilon\ge0\), define
+\[
+\klinv(p,\varepsilon)
+:=
+\max\{q\in[p,1]:\kl(p\|q)\le \varepsilon\}.
+\]
+The maximum is well-defined: if \(p<1\), then
+\(q\mapsto \kl(p\|q)\) is continuous and strictly increasing on
+\([p,1)\), with value \(0\) at \(q=p\) and limit \(+\infty\) as
+\(q\uparrow1\); if \(p=1\), the feasible set is \(\{1\}\).
+```
+
+---
+
+## 2. Add parameter-range assumptions for Monte Carlo
+
+In the certificate-parameter paragraph, replace the Monte Carlo bullet by:
+
+```latex
+\item \(\varepsilon_{mc}\): Monte Carlo tolerance. Unless the exact Gibbs
+empirical loss \(\hat L_{S_1}(Q)\) is computed directly, we assume
+\(\varepsilon_{mc}>0\), \(\delta_{mc}\in(0,1)\), and
+\[
+m
+\ge
+\left\lceil
+\frac{\ln(2/\delta_{mc})}{2\varepsilon_{mc}^2}
+\right\rceil.
+\]
+Then Hoeffding's inequality gives
+\[
+\left|
+\hat{L}_{S_1}^{(m)}(Q)-\hat{L}_{S_1}(Q)
+\right|
+\le \varepsilon_{mc}
+\]
+with probability at least \(1-\delta_{mc}\), conditional on
+\((S_0,S_1)\). In the exact-computation case, we set
+\(\varepsilon_{mc}=0\), \(\delta_{mc}=0\), and interpret
+\(\hat L_{S_1}^{(m)}(Q)=\hat L_{S_1}(Q)\).
+```
+
+Also add this after the confidence-budget bullet list:
+
+```latex
+Throughout, all PAC-Bayes and Monte Carlo confidence parameters are assumed
+to lie in \((0,1)\), except in the exact-computation convention
+\(\delta_{mc}=0\) described above. For deterministic certified numerical
+inversion, we take \(\delta_{num}=0\).
+```
+
+---
+
+## 3. Add a small well-definedness lemma for (\klinv)
+
+Insert this before the monotonicity theorems.
+
+```latex
+\begin{lemma}[Well-definedness of \(\klinv\)]
+\label{lem:klinv-well-defined}
+For every \(p\in[0,1]\) and finite \(\varepsilon\ge0\), the set
+\[
+\{q\in[p,1]:\kl(p\|q)\le \varepsilon\}
+\]
+is nonempty and has a maximum. Moreover, if \(p<1\), then
+\(\klinv(p,\varepsilon)\in[p,1)\) and is the unique \(q\in[p,1)\)
+satisfying
+\[
+\kl(p\|q)=\varepsilon.
+\]
+For \(p=1\), one has \(\klinv(1,\varepsilon)=1\).
+
+\end{lemma}
+
+\begin{proof}
+The set is nonempty because \(q=p\) is feasible and
+\(\kl(p\|p)=0\). If \(p=1\), then \([p,1]=\{1\}\), so the claim is
+immediate.
+
+Now suppose \(p<1\). By Theorem~\ref{thm:mono-q}, the map
+\(q\mapsto\kl(p\|q)\) is continuous and strictly increasing on
+\([p,1)\), equals \(0\) at \(q=p\), and tends to \(+\infty\) as
+\(q\uparrow1\). Hence, for every finite \(\varepsilon\ge0\), there is a
+unique \(q_\varepsilon\in[p,1)\) such that
+\(\kl(p\|q_\varepsilon)=\varepsilon\). The feasible set is exactly
+\([p,q_\varepsilon]\), so its maximum is \(q_\varepsilon\).
+\end{proof}
+```
+
+This lemma also makes later strict-monotonicity and comparison arguments cleaner.
+
+---
+
+## 4. Patch the strict part of monotonicity in (p)
+
+In Theorem `\ref{thm:mono-p}`, replace the strict-monotonicity paragraph by this version:
+
+```latex
+\emph{Strict monotonicity.} Suppose \(\varepsilon>0\) and \(p<p'\).
+If \(p'=1\), then \(\klinv(1,\varepsilon)=1\). Since \(p<1\) and
+\(\varepsilon<\infty\), Lemma~\ref{lem:klinv-well-defined} gives
+\(\klinv(p,\varepsilon)<1\), so the inequality is strict.
+
+Now suppose \(p'<1\), and let \(q^*=\klinv(p,\varepsilon)\). In Case~1,
+where \(q^*<p'\), we have
+\[
+\klinv(p',\varepsilon)\ge p'>q^*,
+\]
+so the inequality is strict.
+
+In Case~2, where \(q^*\ge p'\), we split into two subcases. If
+\(q^*=p'\), then
+\[
+\kl(p'\|q^*)=\kl(p'\|p')=0<\varepsilon.
+\]
+By continuity of \(q\mapsto \kl(p'\|q)\) on \([p',1)\), there exists
+\(q>q^*\) sufficiently close to \(q^*\) such that
+\[
+\kl(p'\|q)<\varepsilon.
+\]
+Thus \(q\) is feasible for \((p',\varepsilon)\), and hence
+\[
+\klinv(p',\varepsilon)\ge q>q^*=\klinv(p,\varepsilon).
+\]
+
+If instead \(q^*>p'\), then for fixed \(q^*\) the map
+\(r\mapsto\kl(r\|q^*)\) is strictly decreasing on \((0,q^*)\). Since
+\(p<p'<q^*\), this gives
+\[
+\kl(p'\|q^*)<\kl(p\|q^*)\le \varepsilon.
+\]
+Again, by continuity, there exists \(q>q^*\) sufficiently close to
+\(q^*\) such that \(\kl(p'\|q)<\varepsilon\). Therefore
+\[
+\klinv(p',\varepsilon)>q^*=\klinv(p,\varepsilon).
+\]
+```
+
+The original proof was mostly correct, but this avoids relying on the derivative argument at the boundary subcase (q^*=p').
+
+---
+
+## 5. Replace the certificate theorem with a version that handles (S_0), measurability, and (\varepsilon_{mc}=0)
+
+Replace Theorem `\ref{thm:certificate}` and its proof by:
+
+```latex
+\begin{theorem}[Analytic certificate envelope for posterior-selection rules]
+\label{thm:certificate}
+Assume \(n_1\ge8\). Let \(S_0\) be the prior-construction sample and
+\(S_1\sim\mathcal D^{n_1}\) the independent evaluation sample. For
+\(\mathcal D^{|S_0|}\)-almost every realization of \(S_0\), assume:
+\begin{enumerate}
+    \item \(P=P(S_0)\) is a fixed prior on \(\Theta\);
+    \item \(S_1\mapsto Q=\mathcal Q(S_0,S_1)\) is a measurable
+    posterior-selection kernel;
+    \item \(\KL_{ub}(Q)\ge \KL(Q\|P)\) is a deterministic certified upper
+    bound, measurable as a function of the realized computation.
+\end{enumerate}
+
+Assume either:
+\[
+\varepsilon_{mc}>0,\qquad
+\delta_{mc}\in(0,1),\qquad
+m\ge
+\left\lceil
+\frac{\ln(2/\delta_{mc})}{2\varepsilon_{mc}^2}
+\right\rceil,
+\]
+or else the exact Gibbs empirical loss \(\hat L_{S_1}(Q)\) is computed
+directly, in which case we set \(\varepsilon_{mc}=0\),
+\(\delta_{mc}=0\), and interpret
+\(\hat L_{S_1}^{(m)}(Q)=\hat L_{S_1}(Q)\).
+
+For \(\delta_{pb}\in(0,1)\), define
+\[
+p_{\mathrm{cert}}
+:=
+\min\!\left\{1,\,
+\hat{L}_{S_1}^{(m)}(Q)+\varepsilon_{mc}
+\right\},
+\]
+\[
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+:=
+\frac{\KL_{ub}(Q)+C(n_1,\delta_{pb})}{n_1},
+\]
+and
+\[
+B_{\mathrm{ana}}(Q)
+:=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+Then, for \(\mathcal D^{|S_0|}\)-almost every \(S_0\),
+\[
+\Pr\!\left[
+L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q)
+\,\middle|\, S_0
+\right]
+\ge
+1-\delta_{pb}-\delta_{mc},
+\]
+where the probability is over \(S_1\) and the certificate-side Monte
+Carlo randomness.
+\end{theorem}
+
+\begin{proof}
+Fix \(S_0\) outside the null set on which the stated measurability or
+prior assumptions may fail. Conditional on this \(S_0\), the prior
+\(P=P(S_0)\) is fixed and independent of \(S_1\), while
+\(S_1\mapsto Q=\mathcal Q(S_0,S_1)\) is a measurable posterior kernel.
+Therefore Theorem~\ref{thm:pac-bayes-kl} applies conditionally on this
+\(S_0\). Let
+\[
+E_{pb}:=
+\left\{
+\kl\!\left(
+\hat L_{S_1}(Q)\,\|\,L_{\mathcal D}(Q)
+\right)
+\le
+\frac{\KL(Q\|P)+C(n_1,\delta_{pb})}{n_1}
+\right\}.
+\]
+Then
+\[
+\Pr(E_{pb}\mid S_0)\ge 1-\delta_{pb}.
+\]
+
+On \(E_{pb}\), write
+\[
+\varepsilon_{pb}(Q)
+:=
+\frac{\KL(Q\|P)+C(n_1,\delta_{pb})}{n_1}.
+\]
+If \(L_{\mathcal D}(Q)\ge \hat L_{S_1}(Q)\), then
+\(L_{\mathcal D}(Q)\) is feasible in the definition of \(\klinv\), so
+\[
+L_{\mathcal D}(Q)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right).
+\]
+If \(L_{\mathcal D}(Q)<\hat L_{S_1}(Q)\), then
+\[
+L_{\mathcal D}(Q)
+\le
+\hat L_{S_1}(Q)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right),
+\]
+because \(\klinv(p,\varepsilon)\ge p\). Hence, in all cases,
+\[
+L_{\mathcal D}(Q)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right).
+\]
+
+Next define the Monte Carlo event
+\[
+E_{mc}:=
+\left\{
+\left|
+\hat L_{S_1}^{(m)}(Q)-\hat L_{S_1}(Q)
+\right|
+\le
+\varepsilon_{mc}
+\right\}.
+\]
+In the exact-computation case, \(E_{mc}\) holds surely. Otherwise,
+conditional on \((S_0,S_1)\), the random variables
+\[
+Z_j:=\hat L_{S_1}(h_{\theta_j}),
+\qquad
+\theta_j\stackrel{\mathrm{iid}}{\sim}Q,
+\]
+are i.i.d., take values in \([0,1]\), and satisfy
+\[
+\mathbb E[Z_j\mid S_0,S_1]=\hat L_{S_1}(Q).
+\]
+Hoeffding's inequality and the assumed lower bound on \(m\) give
+\[
+\Pr(E_{mc}^c\mid S_0,S_1)\le \delta_{mc}.
+\]
+Taking conditional expectation over \(S_1\) yields
+\[
+\Pr(E_{mc}^c\mid S_0)\le \delta_{mc}.
+\]
+
+On \(E_{pb}\cap E_{mc}\), the deterministic KL upper bound gives
+\[
+\varepsilon_{pb}(Q)
+\le
+\varepsilon_{pb}^{\mathrm{cert}}(Q).
+\]
+By monotonicity of \(\klinv\) in its second argument,
+\[
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+Also, on \(E_{mc}\),
+\[
+\hat L_{S_1}(Q)
+\le
+\hat L_{S_1}^{(m)}(Q)+\varepsilon_{mc}
+\quad\text{and}\quad
+\hat L_{S_1}(Q)\le1,
+\]
+so
+\[
+\hat L_{S_1}(Q)
+\le
+p_{\mathrm{cert}}.
+\]
+By monotonicity of \(\klinv\) in its first argument,
+\[
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right)
+\le
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right)
+=
+B_{\mathrm{ana}}(Q).
+\]
+Thus \(L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q)\) on
+\(E_{pb}\cap E_{mc}\). Finally, by the union bound,
+\[
+\Pr(E_{pb}\cap E_{mc}\mid S_0)
+\ge
+1-\delta_{pb}-\delta_{mc}.
+\]
+\end{proof}
+```
+
+---
+
+## 6. Replace the numerical-certificate corollary and notation
+
+This is the most important global fix. Replace Corollary `\ref{cor:certificate-numerical}` and the following numerical remark by:
+
+```latex
+\begin{corollary}[Returned numerical certificate]
+\label{cor:certificate-numerical}
+Suppose the certified inversion routine returns a value
+\(\widehat B_{\mathrm{cert}}(Q)\) satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Define the optional formal slack envelope
+\[
+B_{\mathrm{env}}(Q)
+:=
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Then, on the event from Theorem~\ref{thm:certificate},
+\[
+L_{\mathcal D}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+\]
+If the inversion routine is randomized, the displayed sandwich condition
+is required to hold on a numerical event \(E_{num}\) with probability at
+least \(1-\delta_{num}\), conditional on \((S_0,S_1)\) and all
+previous certificate-side randomness.
+\end{corollary}
+
+\begin{proof}
+On the event from Theorem~\ref{thm:certificate},
+\[
+L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q).
+\]
+The certified numerical sandwich gives
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}
+=
+B_{\mathrm{env}}(Q),
+\]
+and therefore
+\[
+L_{\mathcal D}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+\]
+\end{proof}
+
+\begin{remark}[Analytic envelope versus returned numerical certificate]
+\label{rem:numerical}
+The analytic certificate is
+\[
+B_{\mathrm{ana}}(Q)
+=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+The quantity used for certified non-vacuity and certified ranking is the
+returned numerical upper endpoint
+\[
+\widehat B_{\mathrm{cert}}(Q),
+\]
+because it is both computable and, on the high-probability event, satisfies
+\[
+L_{\mathcal D}(Q)\le \widehat B_{\mathrm{cert}}(Q).
+\]
+The formal slack envelope
+\[
+B_{\mathrm{env}}(Q)=B_{\mathrm{ana}}(Q)+\eta_{num}
+\]
+is only a proof device. If one insists on certifying statements about
+\(B_{\mathrm{env}}\) using only the returned value
+\(\widehat B_{\mathrm{cert}}\), a sufficient computable condition for
+\(B_{\mathrm{env}}(Q)<1\) is
+\[
+\widehat B_{\mathrm{cert}}(Q)+\eta_{num}<1,
+\]
+because
+\[
+B_{\mathrm{env}}(Q)
+=
+B_{\mathrm{ana}}(Q)+\eta_{num}
+\le
+\widehat B_{\mathrm{cert}}(Q)+\eta_{num}.
+\]
+For non-vacuity of the risk certificate itself, the weaker and natural
+condition
+\[
+\widehat B_{\mathrm{cert}}(Q)<1
+\]
+already suffices.
+\end{remark}
+```
+
+After this patch, replace occurrences of (B_{\mathrm{cert}}) in empirical non-vacuity and Kendall-ranking statements by (\widehat B_{\mathrm{cert}}), unless you specifically mean the analytic slack envelope.
+
+---
+
+## 7. Fix the comparison theorem equality analysis
+
+In Theorem `\ref{thm:comparison}`, replace the entire “Equality analysis” paragraph by:
+
+```latex
+\emph{Equality analysis.}
+If \(\varepsilon=0\), then Lemma~\ref{lem:klinv-well-defined} gives
+\[
+q^*=\klinv(p,0)=p,
+\]
+so equality holds.
+
+Now suppose \(\varepsilon>0\). If \(p<1\), then
+Lemma~\ref{lem:klinv-well-defined} gives \(q^*\in(p,1)\) and
+\[
+\kl(p\|q^*)=\varepsilon.
+\]
+By the strict upper-tail Pinsker inequality,
+Lemma~\ref{lem:strict-pinsker},
+\[
+\varepsilon
+=
+\kl(p\|q^*)
+>
+2(q^*-p)^2.
+\]
+Therefore
+\[
+q^*
+<
+p+\sqrt{\varepsilon/2}.
+\]
+
+If \(p=1\), then the feasible set in the definition of \(\klinv\) is
+\([1,1]=\{1\}\). Hence
+\[
+\klinv(1,\varepsilon)=1
+<
+1+\sqrt{\varepsilon/2}
+\]
+for every \(\varepsilon>0\).
+```
+
+This removes the false sentence claiming (\kl(1|q)=+\infty) for all (q<1). The correct formula is (\kl(1|q)=\ln(1/q)), finite for (q\in(0,1]).
+
+Add this remark after the comparison theorem if you ever report clipped square-root bounds:
+
+```latex
+\begin{remark}[Clipped square-root certificates]
+The strict comparison in Theorem~\ref{thm:comparison} is stated for the
+unclipped square-root expression
+\[
+p+\sqrt{\varepsilon/2}.
+\]
+If instead one reports the clipped value
+\[
+\min\{1,\;p+\sqrt{\varepsilon/2}\},
+\]
+then strictness can fail at \(p=1\), since both the kl-inverse and the
+clipped square-root bound equal \(1\). The non-strict inequality remains
+valid after clipping.
+\end{remark}
+```
+
+---
+
+## 8. Patch the “empirical non-vacuity” remark
+
+Replace the current remark:
+
+```latex
+\begin{remark}[Empirical non-vacuity]
+At theorem level, formal non-vacuity is carried by the explicit five-configuration ImageNet family in Section~\ref{sec:empirical}, where all five displayed formal certificates satisfy $B_{\mathrm{cert}}<1$. The larger MNIST and ImageNet sweeps remain supplementary plug-in evidence: all 80 ImageNet configurations and all 10 MNIST configurations yield plug-in $B_{\kl}^{\mathrm{Ma}}<1$, with the tightest plug-in value $B = 0.147$ (ConvNeXt-Large).
+\end{remark}
+```
+
+by:
+
+```latex
+\begin{remark}[Empirical non-vacuity]
+At theorem level, formal non-vacuity is carried by the explicit
+five-configuration ImageNet family in Section~\ref{sec:empirical}, where
+all five displayed returned certified endpoints satisfy
+\[
+\widehat B_{\mathrm{cert}}<1.
+\]
+Since, on the certificate event,
+\[
+L_{\mathcal D}(Q)\le \widehat B_{\mathrm{cert}},
+\]
+this is the directly computable non-vacuity condition. The larger MNIST
+and ImageNet sweeps remain supplementary plug-in evidence unless their
+Monte Carlo, KL, numerical, and familywise confidence budgets are included
+in the simultaneous certificate.
+\end{remark}
+```
+
+I removed the exact numerical claim about “tightest plug-in value (B=0.147)” from the theorem-level statement unless that value is itself part of a certified table. If you want to keep it, mark it clearly as supplementary and non-certified.
+
+---
+
+## 9. Patch the polynomial-time theorem to avoid overclaiming certified arithmetic
+
+Before Theorem `\ref{thm:polytime}`, insert:
+
+```latex
+\begin{assumption}[Certified Bernoulli-kl inversion]
+\label{ass:certified-klinv}
+There is a certified inversion routine which, given
+\(p\in[0,1]\), finite \(\varepsilon\ge0\), and tolerance
+\(\eta>0\), returns \(\widehat q\in[0,1]\) satisfying
+\[
+\klinv(p,\varepsilon)
+\le
+\widehat q
+\le
+\klinv(p,\varepsilon)+\eta.
+\]
+In the exact-real arithmetic model this is obtained by monotone bisection.
+In the bit model, all comparisons of the form
+\(\kl(p\|q)\le\varepsilon\) are performed with certified interval
+arithmetic and outward rounding, or by an equivalent certified numerical
+method. The running time of this routine is polynomial in the input bit
+length and in \(\log(1/\eta)\), under the stated certified-arithmetic
+model.
+\end{assumption}
+```
+
+Then replace the theorem statement by:
+
+```latex
+\begin{theorem}[Polynomial-time certificate evaluation]
+\label{thm:polytime}
+Assume Assumption~\ref{ass:certified-klinv}. Let \(T_{\mathrm{samp}}(Q)\)
+denote the cost of drawing one sample \(\theta\sim Q\), let
+\(T_{\mathrm{fwd}}\) denote the cost of evaluating one sampled predictor
+\(h_\theta\) on the full evaluation dataset \(S_1\), and let
+\(T_{\mathrm{KL}}\) denote the cost of computing \(\KL_{ub}(Q)\).
+
+For fixed posterior \(Q\), a returned certificate
+\(\widehat B_{\mathrm{cert}}(Q)\) satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}
+\]
+is computable in time
+\[
+O\!\left(
+T_{\mathrm{KL}}
++
+m\bigl(T_{\mathrm{samp}}(Q)+T_{\mathrm{fwd}}\bigr)
++
+T_{\mathrm{inv}}(\eta_{num})
+\right),
+\]
+where \(T_{\mathrm{inv}}(\eta_{num})\) is the cost of the certified
+kl-inversion routine, equal to \(O(\log(1/\eta_{num}))\) in the
+exact-real bisection model.
+
+For a finite hyperparameter grid \(\Lambda\), the total time is
+\[
+O\!\left(
+\sum_{\lambda\in\Lambda}
+\Bigl[
+T_{\mathrm{KL},\lambda}
++
+m_\lambda
+\bigl(T_{\mathrm{samp},\lambda}+T_{\mathrm{fwd},\lambda}\bigr)
++
+T_{\mathrm{inv}}(\eta_{num,\lambda})
+\Bigr]
+\right).
+\]
+This is polynomial in the stated problem parameters whenever
+\(T_{\mathrm{KL},\lambda}\), \(T_{\mathrm{samp},\lambda}\),
+\(T_{\mathrm{fwd},\lambda}\), and \(T_{\mathrm{inv}}\) are polynomial in
+those parameters.
+\end{theorem}
+```
+
+Replace Phase 3 of the proof by:
+
+```latex
+\emph{Phase~3: certified kl-inverse computation.}
+If \(p_{\mathrm{cert}}=1\), then
+\[
+\klinv(1,\varepsilon_{pb}^{\mathrm{cert}})=1,
+\]
+so the routine returns \(\widehat B_{\mathrm{cert}}(Q)=1\).
+
+If \(p_{\mathrm{cert}}<1\), then
+\(q\mapsto \kl(p_{\mathrm{cert}}\|q)\) is continuous and strictly
+increasing on \([p_{\mathrm{cert}},1)\), with limit \(+\infty\) as
+\(q\uparrow1\). Hence the inverse is the unique root of
+\[
+\kl(p_{\mathrm{cert}}\|q)
+=
+\varepsilon_{pb}^{\mathrm{cert}}
+\]
+on \([p_{\mathrm{cert}},1)\). By
+Assumption~\ref{ass:certified-klinv}, the certified inversion routine
+returns
+\[
+\widehat B_{\mathrm{cert}}(Q)
+\]
+satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+In the exact-real arithmetic model, this is achieved by bisection in
+\(\lceil\log_2(1/\eta_{num})\rceil\) steps. In the bit model, the same
+claim is made under the certified-arithmetic implementation specified in
+Assumption~\ref{ass:certified-klinv}.
+```
+
+This avoids an unjustified claim that ordinary floating-point bisection automatically gives a certified upper endpoint.
+
+---
+
+## 10. Patch the Criterion 3 definition to use returned certificates
+
+Replace:
+
+```latex
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D})\ge \tau_0.
+```
+
+by:
+
+```latex
+\tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})\ge \tau_0.
+```
+
+Full replacement:
+
+```latex
+\begin{definition}[Criterion~3 at threshold \(\tau_0\)]
+\label{def:criterion3}
+Fix a finite family \(\Lambda\) with \(|\Lambda|\ge2\). We say that the
+predictive-tightness criterion is satisfied at threshold
+\(\tau_0\in[-1,1]\) if
+\[
+\tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})\ge \tau_0,
+\]
+where \(\widehat B_{\mathrm{cert}}\) denotes the vector of returned
+certified numerical upper endpoints
+\[
+\{\widehat B_{\mathrm{cert}}(Q_\lambda):\lambda\in\Lambda\}.
+\]
+For the explicit witness families in Section~\ref{sec:empirical}, the two
+thresholds used in the manuscript are
+\[
+\tau_0^{(5)}:=0.8
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(5)},
+\qquad
+\tau_0^{(4)}:=1
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(4)}.
+\]
+\end{definition}
+```
+
+---
+
+## 11. Patch the Direct Monotonicity theorem naming
+
+The current theorem is fine as a statement about the formal analytic slack envelope. Rename the object so it does not conflict with the returned numerical certificate.
+
+Replace the introductory paragraph:
+
+```latex
+For a hyperparameter grid $\Lambda$ with associated posteriors $\{Q_\lambda\}_{\lambda \in \Lambda}$, we write $\KL_{ub}(\lambda) := \KL_{ub}(Q_\lambda)$ and $B_{\mathrm{cert}}(\lambda) := B_{\mathrm{cert}}(Q_\lambda)$ as shorthand.
+When the numerical tolerance used in the certificate depends on $\lambda$, we write
+\[
+B_{\mathrm{cert}}(\lambda)
+=
+\klinv\!\left(p_{\mathrm{cert}}(\lambda),\,\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)\right)
++
+\eta_{num}(\lambda).
+\]
+```
+
+by:
+
+```latex
+For a hyperparameter grid \(\Lambda\) with associated posteriors
+\(\{Q_\lambda\}_{\lambda\in\Lambda}\), write
+\[
+\KL_{ub}(\lambda):=\KL_{ub}(Q_\lambda).
+\]
+For the purposes of this theorem, define the formal analytic slack
+envelope
+\[
+B_{\mathrm{env}}(\lambda)
+:=
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right)
++
+\eta_{num}(\lambda).
+\]
+This theorem concerns \(B_{\mathrm{env}}\), not necessarily the returned
+implementation-dependent endpoint \(\widehat B_{\mathrm{cert}}\).
+Ordering claims for returned numerical values should be made directly from
+their certified values, or by using certified separation margins.
+```
+
+Then replace the theorem conclusion:
+
+```latex
+Then $B_{\mathrm{cert}}(\lambda) < B_{\mathrm{cert}}(\lambda')$.
+```
+
+by:
+
+```latex
+Then
+\[
+B_{\mathrm{env}}(\lambda)<B_{\mathrm{env}}(\lambda').
+\]
+```
+
+And in the proof, replace all occurrences of (B_{\mathrm{cert}}) by (B_{\mathrm{env}}).
+
+Add this remark after the theorem:
+
+```latex
+\begin{remark}[Returned numerical endpoints and ordering margins]
+The returned endpoints satisfy
+\[
+B_{\mathrm{ana}}(\lambda)
+\le
+\widehat B_{\mathrm{cert}}(\lambda)
+\le
+B_{\mathrm{ana}}(\lambda)+\eta_{num}(\lambda).
+\]
+Therefore, if one wants to certify an ordering using only returned
+numerical values and tolerances, a sufficient condition for
+\[
+B_{\mathrm{ana}}(\lambda)<B_{\mathrm{ana}}(\lambda')
+\]
+is
+\[
+\widehat B_{\mathrm{cert}}(\lambda)
+<
+\widehat B_{\mathrm{cert}}(\lambda')-\eta_{num}(\lambda').
+\]
+Similarly, a sufficient condition for
+\[
+B_{\mathrm{env}}(\lambda)<B_{\mathrm{env}}(\lambda')
+\]
+is
+\[
+\widehat B_{\mathrm{cert}}(\lambda)+\eta_{num}(\lambda)
+<
+\widehat B_{\mathrm{cert}}(\lambda').
+\]
+In the master theorem, the safest approach is to compute the Kendall
+ordering directly from the returned certified values
+\(\widehat B_{\mathrm{cert}}\).
+\end{remark}
+```
+
+---
+
+## 12. Replace the Master Theorem with a self-contained version
+
+Replace Theorem `\ref{thm:master}` and its proof by:
+
+```latex
+\begin{theorem}[Certified sample-split Gibbs framework for all three criteria]
+\label{thm:master}
+Let \(T\sim\mathcal D^{n_2}\) be an audit sample independent of
+\((S_0,S_1)\), and let
+\[
+\Lambda=\{\lambda_1,\dots,\lambda_M\}
+\]
+be a fixed finite family with \(M\ge2\). For each \(\lambda\in\Lambda\),
+let:
+\begin{itemize}
+    \item \(P_\lambda=P_\lambda(S_0)\) be a prior depending only on
+    \(S_0\);
+    \item \(Q_\lambda=\mathcal Q_\lambda(S_0,S_1)\) be a measurable
+    posterior-selection rule;
+    \item \(\KL_{ub}(\lambda)\ge
+    \KL(Q_\lambda\|P_\lambda)\) be a certified upper bound;
+    \item \(\widehat B_{\mathrm{cert}}(\lambda)\) be the returned
+    certified numerical endpoint from
+    Corollary~\ref{cor:certificate-numerical};
+    \item \(I_\lambda=[\ell_\lambda,u_\lambda]\) be an audit interval for
+    \(L_{\mathcal D}(Q_\lambda)\).
+\end{itemize}
+
+Let \(U\) denote all certificate-side randomness used to construct the
+values \(\{\widehat B_{\mathrm{cert}}(\lambda):\lambda\in\Lambda\}\).
+Assume
+\[
+U \perp T \mid (S_0,S_1).
+\]
+Let \(V\) denote any auxiliary audit-computation randomness, and assume
+\[
+V \perp T \mid (S_0,S_1,U).
+\]
+
+For each \(\lambda\in\Lambda\), allocate PAC-Bayes, Monte Carlo, and
+numerical failure budgets
+\[
+\delta_{pb,\lambda},\qquad
+\delta_{mc,\lambda},\qquad
+\delta_{num,\lambda}.
+\]
+For deterministic certified numerical inversion, take
+\(\delta_{num,\lambda}=0\).
+
+Assume the audit intervals satisfy the following simultaneous coverage
+condition: there exists an event \(E_{\mathrm{audit}}\), measurable with
+respect to \((S_0,S_1,U,T,V)\), such that
+\[
+\Pr(E_{\mathrm{audit}}\mid S_0,S_1,U)\ge 1-\alpha
+\]
+and, on \(E_{\mathrm{audit}}\),
+\[
+L_{\mathcal D}(Q_\lambda)\in I_\lambda
+\qquad\text{for all }\lambda\in\Lambda.
+\]
+
+Define
+\[
+\Delta
+:=
+\sum_{\lambda\in\Lambda}
+\bigl(
+\delta_{pb,\lambda}
++
+\delta_{mc,\lambda}
++
+\delta_{num,\lambda}
+\bigr)
++
+\alpha.
+\]
+
+Assume all certificate computations and audit-interval computations are
+polynomial-time in the stated problem parameters. Then, for
+\(\mathcal D^{|S_0|}\)-almost every \(S_0\), with probability at least
+\(1-\Delta\) over \(S_1\), all certificate-side randomness, the audit
+sample \(T\), and all audit-computation randomness, the following hold
+simultaneously:
+
+\begin{enumerate}
+    \item[\textup{(I)}] \textbf{Certified non-vacuity bound.}
+    For every \(\lambda\in\Lambda\),
+    \[
+    L_{\mathcal D}(Q_\lambda)
+    \le
+    \widehat B_{\mathrm{cert}}(\lambda).
+    \]
+    Consequently, if the returned certified values satisfy
+    \[
+    \widehat B_{\mathrm{cert}}(\lambda)<1
+    \qquad\text{for all }\lambda\in\Lambda,
+    \]
+    then the entire family is formally non-vacuous.
+
+    \item[\textup{(II)}] \textbf{Polynomial-time certificate evaluation.}
+    All returned numerical certificate values
+    \(\widehat B_{\mathrm{cert}}(\lambda)\) and all audit intervals
+    \(I_\lambda\) are computable in polynomial time.
+
+    \item[\textup{(III)}] \textbf{Certified predictive tightness.}
+    Let \(C\) be the number of certified concordant pairs from
+    Theorem~\ref{thm:kendall}, applied with
+    \[
+    B_\lambda:=\widehat B_{\mathrm{cert}}(\lambda).
+    \]
+    Then
+    \[
+    \tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})
+    \ge
+    \frac{2C}{\binom{|\Lambda|}{2}}-1.
+    \]
+    In particular, if every pair is certified concordant, then
+    \[
+    \tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})=1.
+    \]
+    Therefore the realized family satisfies Criterion~3 at every threshold
+    \(\tau_0\) with
+    \[
+    \tau_0
+    \le
+    \frac{2C}{\binom{|\Lambda|}{2}}-1
+    \]
+    in the sense of Definition~\ref{def:criterion3}.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For each \(\lambda\in\Lambda\), let \(E_{\mathrm{cert},\lambda}\) be the
+event on which Corollary~\ref{cor:certificate-numerical} gives
+\[
+L_{\mathcal D}(Q_\lambda)
+\le
+\widehat B_{\mathrm{cert}}(\lambda).
+\]
+By Theorem~\ref{thm:certificate} and
+Corollary~\ref{cor:certificate-numerical},
+\[
+\Pr(E_{\mathrm{cert},\lambda}^c\mid S_0)
+\le
+\delta_{pb,\lambda}
++
+\delta_{mc,\lambda}
++
+\delta_{num,\lambda}
+\]
+for \(\mathcal D^{|S_0|}\)-almost every \(S_0\).
+
+Let
+\[
+E
+:=
+\left(
+\bigcap_{\lambda\in\Lambda}
+E_{\mathrm{cert},\lambda}
+\right)
+\cap
+E_{\mathrm{audit}}.
+\]
+On \(E\), part \textup{(I)} follows immediately from the definition of
+\(E_{\mathrm{cert},\lambda}\), for every \(\lambda\in\Lambda\).
+
+Part \textup{(II)} follows from Theorem~\ref{thm:polytime} and the
+assumed polynomial-time computability of the audit intervals.
+
+For part \textup{(III)}, apply Theorem~\ref{thm:kendall} with
+\[
+B_\lambda:=\widehat B_{\mathrm{cert}}(\lambda).
+\]
+On \(E_{\mathrm{audit}}\), and hence on \(E\), it gives
+\[
+\tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})
+\ge
+\frac{2C}{\binom{|\Lambda|}{2}}-1.
+\]
+
+It remains to bound the failure probability. By the union bound,
+\[
+\Pr(E^c\mid S_0)
+\le
+\sum_{\lambda\in\Lambda}
+\Pr(E_{\mathrm{cert},\lambda}^c\mid S_0)
++
+\Pr(E_{\mathrm{audit}}^c\mid S_0).
+\]
+For the audit term, use the tower property and the assumed conditional
+coverage:
+\[
+\Pr(E_{\mathrm{audit}}^c\mid S_0)
+=
+\mathbb E\!\left[
+\Pr(E_{\mathrm{audit}}^c\mid S_0,S_1,U)
+\,\middle|\,
+S_0
+\right]
+\le
+\alpha.
+\]
+Therefore
+\[
+\Pr(E^c\mid S_0)
+\le
+\sum_{\lambda\in\Lambda}
+\bigl(
+\delta_{pb,\lambda}
++
+\delta_{mc,\lambda}
++
+\delta_{num,\lambda}
+\bigr)
++
+\alpha
+=
+\Delta.
+\]
+Hence
+\[
+\Pr(E\mid S_0)\ge 1-\Delta.
+\]
+\end{proof}
+```
+
+Then add this immediately after the master theorem:
+
+```latex
+\begin{remark}[No post-hoc audit-based family selection]
+Theorem~\ref{thm:master} assumes that \(\Lambda\) is fixed before seeing
+the audit sample \(T\). The same proof also covers a random finite family
+\(\Lambda\) selected by a rule measurable with respect to
+\((S_0,S_1,U)\), provided the confidence budgets are assigned before the
+audit sample is used and the simultaneous audit event covers the realized
+family.
+
+If \(\Lambda\) is selected after inspecting audit intervals or audit
+losses computed from \(T\), the theorem does not apply as stated. In that
+case, one must either include the entire candidate sweep in the
+simultaneous audit guarantee, or use a separate audit split for
+post-selection validation.
+\end{remark}
+```
+
+---
+
+## 13. Patch the final witness-family sentence
+
+Replace:
+
+```latex
+Consequently, any explicit realized family $\Lambda$ for which all computed formal certificates are strictly below $1$ and for which the audit-certified Kendall lower bound meets the chosen threshold $\tau_0$ is a rigorous witness family for the three closure criteria.
+```
+
+by:
+
+```latex
+Consequently, any explicit finite family \(\Lambda\), fixed independently
+of the audit sample \(T\) or selected by a non-audit-measurable rule as in
+the preceding remark, is a rigorous witness family whenever:
+\[
+\widehat B_{\mathrm{cert}}(\lambda)<1
+\qquad\text{for every }\lambda\in\Lambda,
+\]
+and its audit-certified Kendall lower bound satisfies
+\[
+\frac{2C}{\binom{|\Lambda|}{2}}-1\ge \tau_0.
+\]
+```
+
+---
+
+## Bottom line
+
+The major fixes are not cosmetic. The two most important changes are:
+
+1. Use the returned certified endpoint (\widehat B_{\mathrm{cert}}), not the formal expression (B_{\mathrm{ana}}+\eta_{num}), for non-vacuity and Kendall ranking.
+
+2. Make the conditioning and independence structure explicit: PAC-Bayes is conditional on (S_0), while audit validity requires certificate-side randomness to be independent of (T) conditional on ((S_0,S_1)).
+
+The proof is salvageable and structurally sound after these changes. The most concrete factual error is the (p=1) KL boundary statement; the most consequential rigor issue is the (B_{\mathrm{cert}}^{num}) versus (B_{\mathrm{ana}}+\eta_{num}) distinction.
+
+Claude’s critique is mostly valid. It overlaps heavily with the main issues I flagged earlier, especially on:
+
+[
+B_{\mathrm{cert}}^{num}
+\quad\text{vs.}\quad
+B_{\mathrm{cert}}=B_{\mathrm{ana}}+\eta_{num},
+]
+
+conditional PAC-Bayes through (S_0), bisection/certified arithmetic, and boundary cases for (\kl/\klinv).
+
+There are also a few things Claude caught that I did not emphasize enough, especially the small endpoint gap in the monotonicity-in-(p) proof and the cleaner Taylor/Pinsker proof. Conversely, Claude missed or underemphasized two issues I think are important: the false statement
+
+[
+\kl(1|q)=+\infty\quad(q<1),
+]
+
+and the fact that allowing (\varepsilon_{mc}=0) conflicts with the Hoeffding sample-size formula unless exact Gibbs loss is computed.
+
+## Validity and overlap summary
+
+| Claude point                                                                                       | Valid? | Overlaps with my earlier critique? | Severity                                                           |
+| -------------------------------------------------------------------------------------------------- | -----: | ---------------------------------: | ------------------------------------------------------------------ |
+| Endpoint gap in weak monotonicity of (\klinv) in (p)                                               |    Yes |                             Partly | Small proof gap                                                    |
+| Endpoint gap in strict monotonicity of (\klinv) in (p)                                             |    Yes |                                Yes | Small proof gap                                                    |
+| Pinsker boundary conventions incomplete                                                            |    Yes |                                Yes | Needs global KL convention fix                                     |
+| Taylor/Pinsker step should be justified by Lagrange or integral remainder                          |    Yes |                                 No | Minor rigor fix                                                    |
+| Certificate theorem needs split/measurability/conditional independence detail                      |    Yes |                                Yes | Important                                                          |
+| (n_1\ge8) looks unused                                                                             | Partly |                                 No | Not a correctness error; either justify or relax if source permits |
+| Master theorem should use (B_{\mathrm{cert}}^{num}), not formal envelope, for computed non-vacuity |    Yes |                                Yes | Important                                                          |
+| “Comparison theorem and non-vacuity” title overclaims                                              |    Yes |                             Partly | Expository/theorem-scope issue                                     |
+| Direct monotonicity unnecessarily assumes (p_{\mathrm{cert}}(\lambda')<1)                          |    Yes |                                 No | Minor strengthening                                                |
+| Certified bisection correctness is assumed more than proved                                        |    Yes |                                Yes | Important                                                          |
+| Kendall ties deserve sharper treatment                                                             |    Yes |                                Yes | Moderate notation/definition issue                                 |
+| Minor notation: disjoint split, (\max) attainment, (U) in master theorem                           |    Yes |                                Yes | Useful cleanup                                                     |
+
+Additional valid issues from my side:
+
+| Additional issue                                                                                          | Valid? | Severity                         |
+| --------------------------------------------------------------------------------------------------------- | -----: | -------------------------------- |
+| False claim (\kl(1|q)=+\infty) for (q<1)                                                                  |    Yes | Definite local error             |
+| Boundary conventions for Bernoulli KL incomplete                                                          |    Yes | Important                        |
+| (\varepsilon_{mc}=0) incompatible with finite Hoeffding (m) unless exact loss is computed                 |    Yes | Important                        |
+| Ordering (B_{\mathrm{cert}}) does not automatically transfer to (B_{\mathrm{cert}}^{num}) without margins |    Yes | Important                        |
+| Post-hoc selection of (\Lambda) using audit sample is not covered                                         |    Yes | Important                        |
+| The proof of Theorem `certificate` appears after the corollary unless explicitly labeled                  |    Yes | Expository/LaTeX structure issue |
+
+Below are coherent drop-in LaTeX fixes. I recommend adopting one notation convention throughout:
+
+[
+B_{\mathrm{ana}}(Q)
+]
+
+is the exact analytic kl-inverse certificate,
+
+[
+\widehat B_{\mathrm{cert}}(Q)
+]
+
+is the returned certified numerical upper endpoint, and
+
+[
+B_{\mathrm{env}}(Q):=B_{\mathrm{ana}}(Q)+\eta_{num}
+]
+
+is the optional formal slack envelope. Use (\widehat B_{\mathrm{cert}}) for non-vacuity and Kendall ranking.
+
+---
+
+# 1. Setup fixes: disjoint split, KL boundary conventions, Monte Carlo convention
+
+Replace the sample-split paragraph with this version.
+
+```latex
+Let \(Z_i=(x_i,y_i)\). The training sample
+\[
+S=(Z_1,\dots,Z_n)\sim \mathcal D^n
+\]
+is split as a disjoint union
+\[
+S=S_0\sqcup S_1,
+\qquad |S_1|=n_1.
+\]
+Unless otherwise stated, the split is a fixed deterministic index split.
+Equivalently, one may use a random split variable independent of \(S\) and
+of the audit sample \(T\), conditioning on the realized split throughout.
+In either case, \(S_0\) and \(S_1\) are independent samples from
+\(\mathcal D\), conditional on the split. The prior is constructed from
+\(S_0\) and is therefore fixed when conditioning on \(S_0\); the posterior
+may depend measurably on both \(S_0\) and \(S_1\).
+```
+
+Replace the Bernoulli KL definition by the following.
+
+```latex
+\paragraph{Bernoulli KL and its upper inverse.}
+For \(p,q\in[0,1]\), we use the usual lower-semicontinuous extension of
+the Bernoulli relative entropy
+\[
+\kl(p\|q)
+=
+p\ln\frac{p}{q}
++
+(1-p)\ln\frac{1-p}{1-q}
+\]
+to the boundary of \([0,1]^2\). Explicitly,
+\[
+\kl(0\|q)=\ln\frac{1}{1-q}
+\qquad (0\le q<1),
+\]
+\[
+\kl(1\|q)=\ln\frac{1}{q}
+\qquad (0<q\le1),
+\]
+\[
+\kl(p\|0)=+\infty \quad (p>0),
+\qquad
+\kl(p\|1)=+\infty \quad (p<1),
+\]
+and
+\[
+\kl(0\|0)=\kl(1\|1)=0.
+\]
+Terms of the form \(0\ln 0\) are interpreted by continuity as \(0\).
+
+For \(p\in[0,1]\) and finite \(\varepsilon\ge0\), define
+\[
+\klinv(p,\varepsilon)
+:=
+\max\{q\in[p,1]:\kl(p\|q)\le \varepsilon\}.
+\]
+```
+
+Replace the Monte Carlo bullet by this.
+
+```latex
+\item \(\varepsilon_{mc}\): Monte Carlo tolerance. Unless
+\(\hat L_{S_1}(Q)\) is computed exactly, we assume
+\[
+\varepsilon_{mc}>0,\qquad \delta_{mc}\in(0,1),
+\]
+and
+\[
+m
+\ge
+\left\lceil
+\frac{\ln(2/\delta_{mc})}{2\varepsilon_{mc}^2}
+\right\rceil.
+\]
+Then Hoeffding's inequality gives
+\[
+\left|
+\hat L_{S_1}^{(m)}(Q)-\hat L_{S_1}(Q)
+\right|
+\le
+\varepsilon_{mc}
+\]
+with probability at least \(1-\delta_{mc}\), conditional on
+\((S_0,S_1)\). In the exact-computation case, we set
+\[
+\varepsilon_{mc}=0,\qquad \delta_{mc}=0,
+\qquad
+\hat L_{S_1}^{(m)}(Q)=\hat L_{S_1}(Q).
+\]
+```
+
+---
+
+# 2. Add a (\klinv) well-definedness lemma
+
+Insert this immediately after Theorem `\ref{thm:mono-q}`.
+
+```latex
+\begin{lemma}[Well-definedness of \(\klinv\)]
+\label{lem:klinv-well-defined}
+For every \(p\in[0,1]\) and every finite \(\varepsilon\ge0\), the set
+\[
+\{q\in[p,1]:\kl(p\|q)\le\varepsilon\}
+\]
+is nonempty and has a maximum. If \(p<1\), then
+\(\klinv(p,\varepsilon)\in[p,1)\) and is the unique
+\(q\in[p,1)\) satisfying
+\[
+\kl(p\|q)=\varepsilon.
+\]
+If \(p=1\), then
+\[
+\klinv(1,\varepsilon)=1.
+\]
+\end{lemma}
+
+\begin{proof}
+The set is nonempty because \(q=p\) is feasible and
+\(\kl(p\|p)=0\). If \(p=1\), then the feasible set is contained in
+\([1,1]\), so \(\klinv(1,\varepsilon)=1\).
+
+Now suppose \(p<1\). By Theorem~\ref{thm:mono-q}, the map
+\(q\mapsto\kl(p\|q)\) is continuous and strictly increasing on
+\([p,1)\), equals \(0\) at \(q=p\), and tends to \(+\infty\) as
+\(q\uparrow1\). Hence for every finite \(\varepsilon\ge0\), there exists
+a unique \(q_\varepsilon\in[p,1)\) such that
+\[
+\kl(p\|q_\varepsilon)=\varepsilon.
+\]
+The feasible set is exactly \([p,q_\varepsilon]\), and therefore its
+maximum is \(q_\varepsilon\).
+\end{proof}
+```
+
+---
+
+# 3. Replace the monotonicity-in-(p) proof
+
+This fixes Claude’s endpoint objections.
+
+```latex
+\begin{proof}
+\emph{Weak monotonicity.}
+Let
+\[
+q^*:=\klinv(p,\varepsilon).
+\]
+If \(p=p'\), there is nothing to prove. Assume \(p<p'\).
+
+If \(q^*<p'\), then
+\[
+q^*<p'\le\klinv(p',\varepsilon),
+\]
+since \(\klinv(p',\varepsilon)\ge p'\) by definition.
+
+Now suppose \(q^*\ge p'\). We first record a simple fact: for fixed
+\(q\in(0,1)\), the map
+\[
+r\mapsto \kl(r\|q)
+\]
+is nonincreasing on \([0,q]\) and strictly decreasing on \([0,q)\). On
+\((0,q)\),
+\[
+\frac{\partial}{\partial r}\kl(r\|q)
+=
+\ln\frac{r(1-q)}{q(1-r)}<0,
+\]
+because \(r<q\). The endpoint \(r=0\) follows by continuity.
+
+Since \(p\le p'\le q^*\), this gives
+\[
+\kl(p'\|q^*)\le \kl(p\|q^*)\le\varepsilon.
+\]
+Thus \(q^*\) is feasible for \((p',\varepsilon)\), and hence
+\[
+\klinv(p',\varepsilon)\ge q^*=\klinv(p,\varepsilon).
+\]
+
+\emph{Strict monotonicity.}
+Assume \(\varepsilon>0\) and \(p<p'\). If \(p'=1\), then
+\[
+\klinv(p',\varepsilon)=\klinv(1,\varepsilon)=1.
+\]
+Since \(p<1\), Lemma~\ref{lem:klinv-well-defined} gives
+\[
+\klinv(p,\varepsilon)<1,
+\]
+so the inequality is strict.
+
+Now suppose \(p'<1\). Let
+\[
+q^*:=\klinv(p,\varepsilon).
+\]
+If \(q^*<p'\), then
+\[
+\klinv(p',\varepsilon)\ge p'>q^*,
+\]
+so the inequality is strict.
+
+It remains to consider \(q^*\ge p'\). If \(q^*=p'\), then
+\[
+\kl(p'\|q^*)=\kl(p'\|p')=0<\varepsilon.
+\]
+By continuity of \(q\mapsto\kl(p'\|q)\) on \([p',1)\), there exists
+\(q>q^*\) sufficiently close to \(q^*\) such that
+\[
+\kl(p'\|q)<\varepsilon.
+\]
+Thus \(q\) is feasible for \((p',\varepsilon)\), so
+\[
+\klinv(p',\varepsilon)\ge q>q^*.
+\]
+
+Finally suppose \(q^*>p'\). Since \(p<p'<q^*\), the strict decrease of
+\(r\mapsto\kl(r\|q^*)\) on \([0,q^*)\) gives
+\[
+\kl(p'\|q^*)<\kl(p\|q^*).
+\]
+By Lemma~\ref{lem:klinv-well-defined},
+\[
+\kl(p\|q^*)=\varepsilon.
+\]
+Hence
+\[
+\kl(p'\|q^*)<\varepsilon.
+\]
+Again, by continuity, there exists \(q>q^*\) sufficiently close to
+\(q^*\) such that
+\[
+\kl(p'\|q)<\varepsilon.
+\]
+Therefore
+\[
+\klinv(p',\varepsilon)\ge q>q^*=\klinv(p,\varepsilon).
+\]
+\end{proof}
+```
+
+---
+
+# 4. Replace the Pinsker proof
+
+This addresses Claude’s Taylor-remainder and boundary-convention comments.
+
+```latex
+\begin{proof}
+First fix \(q\in(0,1)\) and define
+\[
+f(p):=\kl(p\|q),
+\qquad p\in(0,1).
+\]
+Then
+\[
+f(q)=0,
+\qquad
+f'(q)=0,
+\]
+and
+\[
+f''(p)
+=
+\frac1p+\frac1{1-p}
+=
+\frac{1}{p(1-p)}.
+\]
+Since
+\[
+p(1-p)\le \frac14,
+\]
+we have
+\[
+f''(p)\ge4
+\qquad\text{for all }p\in(0,1).
+\]
+Using Taylor's theorem with integral remainder, if \(p\ge q\), then
+\[
+f(p)
+=
+f(q)+f'(q)(p-q)+\int_q^p (p-t)f''(t)\,dt
+\ge
+4\int_q^p (p-t)\,dt
+=
+2(p-q)^2.
+\]
+If \(p\le q\), the same argument gives
+\[
+f(p)
+=
+f(q)+f'(q)(p-q)+\int_p^q (t-p)f''(t)\,dt
+\ge
+4\int_p^q (t-p)\,dt
+=
+2(p-q)^2.
+\]
+Therefore
+\[
+\kl(p\|q)\ge2(p-q)^2
+\]
+for all \(p,q\in(0,1)\).
+
+For \(p\in\{0,1\}\) and \(q\in(0,1)\), the claim follows by continuity of
+\(p\mapsto\kl(p\|q)\) on \([0,1]\) under the boundary conventions stated
+above. If \(q=0\) and \(p>0\), or \(q=1\) and \(p<1\), then
+\[
+\kl(p\|q)=+\infty,
+\]
+so the inequality is immediate. If \(p=q\in\{0,1\}\), both sides are zero.
+\end{proof}
+```
+
+---
+
+# 5. Replace the certificate theorem and proof
+
+This makes the conditioning on (S_0), measurable posterior kernel, MC exact-computation case, and proof placement explicit.
+
+```latex
+\begin{theorem}[Analytic certificate envelope for posterior-selection rules]
+\label{thm:certificate}
+Assume \(n_1\ge8\). Let \(S_0\) be the prior-construction sample and let
+\(S_1\sim\mathcal D^{n_1}\) be the independent evaluation sample. For
+\(\mathcal D^{|S_0|}\)-almost every realization of \(S_0\), assume:
+\begin{enumerate}
+    \item \(P=P(S_0)\) is a fixed prior on \(\Theta\);
+    \item \(S_1\mapsto Q=\mathcal Q(S_0,S_1)\) is a measurable
+    posterior-selection kernel;
+    \item \(\KL_{ub}(Q)\ge \KL(Q\|P)\) is a deterministic certified upper
+    bound, measurable as a function of the realized computation.
+\end{enumerate}
+
+Assume either
+\[
+\varepsilon_{mc}>0,\qquad
+\delta_{mc}\in(0,1),\qquad
+m
+\ge
+\left\lceil
+\frac{\ln(2/\delta_{mc})}{2\varepsilon_{mc}^2}
+\right\rceil,
+\]
+or else the exact Gibbs empirical loss \(\hat L_{S_1}(Q)\) is computed
+directly, in which case
+\[
+\varepsilon_{mc}=0,\qquad
+\delta_{mc}=0,\qquad
+\hat L_{S_1}^{(m)}(Q)=\hat L_{S_1}(Q).
+\]
+
+For \(\delta_{pb}\in(0,1)\), define
+\[
+p_{\mathrm{cert}}
+:=
+\min\left\{
+1,\,
+\hat L_{S_1}^{(m)}(Q)+\varepsilon_{mc}
+\right\},
+\]
+\[
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+:=
+\frac{\KL_{ub}(Q)+C(n_1,\delta_{pb})}{n_1},
+\]
+and
+\[
+B_{\mathrm{ana}}(Q)
+:=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+Then, for \(\mathcal D^{|S_0|}\)-almost every \(S_0\),
+\[
+\Pr\!\left[
+L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q)
+\,\middle|\,S_0
+\right]
+\ge
+1-\delta_{pb}-\delta_{mc},
+\]
+where the probability is over \(S_1\) and all certificate-side Monte Carlo
+randomness.
+\end{theorem}
+
+\begin{proof}
+Fix \(S_0\) outside the null set on which the stated assumptions may fail.
+Conditional on this \(S_0\), the prior \(P=P(S_0)\) is fixed and
+independent of \(S_1\), and
+\[
+S_1\mapsto Q=\mathcal Q(S_0,S_1)
+\]
+is a measurable posterior-selection kernel. Therefore
+Theorem~\ref{thm:pac-bayes-kl} applies conditionally on this \(S_0\).
+
+Let
+\[
+E_{pb}
+:=
+\left\{
+\kl\!\left(
+\hat L_{S_1}(Q)\,\|\,L_{\mathcal D}(Q)
+\right)
+\le
+\frac{\KL(Q\|P)+C(n_1,\delta_{pb})}{n_1}
+\right\}.
+\]
+Then
+\[
+\Pr(E_{pb}\mid S_0)\ge1-\delta_{pb}.
+\]
+
+On \(E_{pb}\), define
+\[
+\varepsilon_{pb}(Q)
+:=
+\frac{\KL(Q\|P)+C(n_1,\delta_{pb})}{n_1}.
+\]
+If
+\[
+L_{\mathcal D}(Q)\ge \hat L_{S_1}(Q),
+\]
+then \(L_{\mathcal D}(Q)\) is feasible in the definition of \(\klinv\), so
+\[
+L_{\mathcal D}(Q)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right).
+\]
+If instead
+\[
+L_{\mathcal D}(Q)<\hat L_{S_1}(Q),
+\]
+then
+\[
+L_{\mathcal D}(Q)
+\le
+\hat L_{S_1}(Q)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right),
+\]
+because \(\klinv(p,\varepsilon)\ge p\). Thus, on \(E_{pb}\),
+\[
+L_{\mathcal D}(Q)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right).
+\]
+
+Let
+\[
+E_{mc}
+:=
+\left\{
+\left|
+\hat L_{S_1}^{(m)}(Q)-\hat L_{S_1}(Q)
+\right|
+\le
+\varepsilon_{mc}
+\right\}.
+\]
+In the exact-computation case, \(E_{mc}\) holds surely. Otherwise,
+conditional on \((S_0,S_1)\), the random variables
+\[
+Z_j:=\hat L_{S_1}(h_{\theta_j}),
+\qquad
+\theta_j\stackrel{\mathrm{iid}}{\sim}Q,
+\]
+are i.i.d., take values in \([0,1]\), and satisfy
+\[
+\mathbb E[Z_j\mid S_0,S_1]
+=
+\hat L_{S_1}(Q).
+\]
+Hoeffding's inequality gives
+\[
+\Pr(E_{mc}^c\mid S_0,S_1)
+\le
+\delta_{mc}.
+\]
+Taking conditional expectation over \(S_1\) yields
+\[
+\Pr(E_{mc}^c\mid S_0)
+\le
+\delta_{mc}.
+\]
+
+On \(E_{pb}\cap E_{mc}\), the certified KL upper bound gives
+\[
+\varepsilon_{pb}(Q)
+\le
+\varepsilon_{pb}^{\mathrm{cert}}(Q).
+\]
+By monotonicity of \(\klinv\) in its second argument,
+\[
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}(Q)
+\right)
+\le
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+Also, on \(E_{mc}\),
+\[
+\hat L_{S_1}(Q)
+\le
+\hat L_{S_1}^{(m)}(Q)+\varepsilon_{mc},
+\qquad
+\hat L_{S_1}(Q)\le1,
+\]
+and hence
+\[
+\hat L_{S_1}(Q)\le p_{\mathrm{cert}}.
+\]
+By monotonicity of \(\klinv\) in its first argument,
+\[
+\klinv\!\left(
+\hat L_{S_1}(Q),
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right)
+\le
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right)
+=
+B_{\mathrm{ana}}(Q).
+\]
+Therefore
+\[
+L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q)
+\]
+on \(E_{pb}\cap E_{mc}\). Finally,
+\[
+\Pr(E_{pb}\cap E_{mc}\mid S_0)
+\ge
+1-\delta_{pb}-\delta_{mc}.
+\]
+\end{proof}
+```
+
+---
+
+# 6. Replace the numerical-certificate corollary and notation
+
+This is the main fix for the (B_{\mathrm{cert}}^{num}) vs. (B_{\mathrm{cert}}) issue.
+
+```latex
+\begin{corollary}[Returned numerical certificate]
+\label{cor:certificate-numerical}
+Suppose a certified inversion routine returns
+\(\widehat B_{\mathrm{cert}}(Q)\) satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Define the optional formal slack envelope
+\[
+B_{\mathrm{env}}(Q)
+:=
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Then, on the event from Theorem~\ref{thm:certificate},
+\[
+L_{\mathcal D}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+\]
+If the inversion routine is randomized, the displayed sandwich condition is
+required to hold on a numerical event \(E_{num}\) with conditional
+probability at least \(1-\delta_{num}\), given \((S_0,S_1)\) and all
+previous certificate-side randomness.
+\end{corollary}
+
+\begin{proof}
+On the event from Theorem~\ref{thm:certificate},
+\[
+L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q).
+\]
+The certified numerical sandwich gives
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}
+=
+B_{\mathrm{env}}(Q).
+\]
+Thus
+\[
+L_{\mathcal D}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+\]
+\end{proof}
+
+\begin{remark}[Analytic envelope versus returned numerical certificate]
+\label{rem:numerical}
+The exact analytic certificate is
+\[
+B_{\mathrm{ana}}(Q)
+=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+The quantity used for computed non-vacuity and computed ranking is the
+returned certified endpoint
+\[
+\widehat B_{\mathrm{cert}}(Q),
+\]
+because it is computable and satisfies
+\[
+L_{\mathcal D}(Q)\le \widehat B_{\mathrm{cert}}(Q)
+\]
+on the high-probability event. The formal slack envelope
+\[
+B_{\mathrm{env}}(Q)=B_{\mathrm{ana}}(Q)+\eta_{num}
+\]
+is only a proof device.
+
+If one wants to certify statements about \(B_{\mathrm{env}}\) from the
+returned value alone, a sufficient condition for
+\[
+B_{\mathrm{env}}(Q)<1
+\]
+is
+\[
+\widehat B_{\mathrm{cert}}(Q)+\eta_{num}<1,
+\]
+since
+\[
+B_{\mathrm{env}}(Q)
+=
+B_{\mathrm{ana}}(Q)+\eta_{num}
+\le
+\widehat B_{\mathrm{cert}}(Q)+\eta_{num}.
+\]
+For non-vacuity of the risk certificate itself, the weaker condition
+\[
+\widehat B_{\mathrm{cert}}(Q)<1
+\]
+already suffices.
+\end{remark}
+```
+
+---
+
+# 7. Certified bisection / polynomial-time fix
+
+Add this assumption before Theorem `\ref{thm:polytime}`.
+
+```latex
+\begin{assumption}[Certified Bernoulli-kl inversion]
+\label{ass:certified-klinv}
+There is a certified inversion routine which, given
+\(p\in[0,1]\), finite \(\varepsilon\ge0\), and tolerance \(\eta>0\),
+returns a value \(\widehat q\in[0,1]\) satisfying
+\[
+\klinv(p,\varepsilon)
+\le
+\widehat q
+\le
+\klinv(p,\varepsilon)+\eta.
+\]
+In the exact-real arithmetic model, this is obtained by monotone bisection
+using the fact that \(q\mapsto\kl(p\|q)\) is strictly increasing on
+\([p,1)\) when \(p<1\). In the bit model, all comparisons of the form
+\[
+\kl(p\|q)\le\varepsilon
+\]
+are performed with certified interval arithmetic and outward rounding, or
+by an equivalent certified numerical method. The running time of this
+routine is polynomial in the input bit length and in \(\log(1/\eta)\)
+under the stated certified-arithmetic model.
+\end{assumption}
+```
+
+Replace the statement of Theorem `\ref{thm:polytime}` by this.
+
+```latex
+\begin{theorem}[Polynomial-time certificate evaluation]
+\label{thm:polytime}
+Assume Assumption~\ref{ass:certified-klinv}. Let
+\(T_{\mathrm{samp}}(Q)\) denote the cost of drawing one sample
+\(\theta\sim Q\), let \(T_{\mathrm{fwd}}\) denote the cost of evaluating
+one sampled predictor \(h_\theta\) on the full evaluation dataset \(S_1\),
+and let \(T_{\mathrm{KL}}\) denote the cost of computing
+\(\KL_{ub}(Q)\).
+
+For fixed posterior \(Q\), a returned certificate
+\(\widehat B_{\mathrm{cert}}(Q)\) satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}
+\]
+is computable in time
+\[
+O\!\left(
+T_{\mathrm{KL}}
++
+m\bigl(T_{\mathrm{samp}}(Q)+T_{\mathrm{fwd}}\bigr)
++
+T_{\mathrm{inv}}(\eta_{num})
+\right),
+\]
+where \(T_{\mathrm{inv}}(\eta_{num})\) is the cost of the certified
+kl-inversion routine. In the exact-real bisection model,
+\[
+T_{\mathrm{inv}}(\eta_{num})
+=
+O\!\left(\log(1/\eta_{num})\right).
+\]
+
+For a finite hyperparameter grid \(\Lambda\), the total time is
+\[
+O\!\left(
+\sum_{\lambda\in\Lambda}
+\Bigl[
+T_{\mathrm{KL},\lambda}
++
+m_\lambda
+\bigl(T_{\mathrm{samp},\lambda}+T_{\mathrm{fwd},\lambda}\bigr)
++
+T_{\mathrm{inv}}(\eta_{num,\lambda})
+\Bigr]
+\right).
+\]
+This is polynomial in the stated problem parameters whenever
+\(T_{\mathrm{KL},\lambda}\), \(T_{\mathrm{samp},\lambda}\),
+\(T_{\mathrm{fwd},\lambda}\), and \(T_{\mathrm{inv}}\) are polynomial in
+those parameters.
+\end{theorem}
+```
+
+Replace Phase 3 in the proof by this.
+
+```latex
+\emph{Phase~3: certified kl-inverse computation.}
+If \(p_{\mathrm{cert}}=1\), then
+\[
+\klinv(1,\varepsilon_{pb}^{\mathrm{cert}})=1,
+\]
+so the routine returns
+\[
+\widehat B_{\mathrm{cert}}(Q)=1.
+\]
+
+If \(p_{\mathrm{cert}}<1\), then
+\(q\mapsto\kl(p_{\mathrm{cert}}\|q)\) is continuous and strictly
+increasing on \([p_{\mathrm{cert}},1)\), equals \(0\) at
+\(q=p_{\mathrm{cert}}\), and tends to \(+\infty\) as \(q\uparrow1\).
+Thus
+\[
+B_{\mathrm{ana}}(Q)
+=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}
+\right)
+\]
+is the unique root of
+\[
+\kl(p_{\mathrm{cert}}\|q)
+=
+\varepsilon_{pb}^{\mathrm{cert}}
+\]
+on \([p_{\mathrm{cert}},1)\). By
+Assumption~\ref{ass:certified-klinv}, the certified inversion routine
+returns \(\widehat B_{\mathrm{cert}}(Q)\) satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+\widehat B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+In the exact-real arithmetic model, monotone bisection achieves bracket
+width at most \(\eta_{num}\) in
+\[
+\left\lceil\log_2(1/\eta_{num})\right\rceil
+\]
+steps up to harmless constants. In the bit model, the same certificate is
+valid under the certified-arithmetic implementation specified in
+Assumption~\ref{ass:certified-klinv}.
+```
+
+Claude’s “you cannot literally use (q=1)” is slightly too strong in exact extended-real arithmetic: (q=1) can serve as an upper endpoint because (\kl(p|1)=+\infty) for (p<1). But Claude’s broader point is correct: a certified implementation must not rely on ordinary floating-point comparisons without interval or outward-rounded certification.
+
+---
+
+# 8. Fix the comparison theorem and the false (p=1) KL statement
+
+Rename the section/theorem to remove the overclaim.
+
+```latex
+\section{Comparison Theorem}
+
+\begin{theorem}[Comparison theorem]
+\label{thm:comparison}
+For any \(p\in[0,1]\) and finite \(\varepsilon\ge0\),
+\[
+\klinv(p,\varepsilon)
+\le
+p+\sqrt{\varepsilon/2},
+\]
+with equality if and only if \(\varepsilon=0\). Consequently,
+\[
+B_{\kl}^{\mathrm{Ma}}
+\le
+B_{\sqrt{}}^{\mathrm{Ma}}
+\le
+B_{\sqrt{}}^{\mathrm{Mc}}.
+\]
+The first inequality is strict whenever
+\[
+\varepsilon_{\mathrm{Ma}}>0,
+\]
+and in particular under the stated PAC-Bayes choices with
+\(\delta\in(0,1)\). The second inequality is strict whenever
+\[
+n_1\ge2,
+\]
+because then
+\[
+C_{\mathrm{Ma}}(n_1,\delta)
+<
+C_{\mathrm{Mc}}(n_1,\delta).
+\]
+\end{theorem}
+
+\begin{proof}
+Let
+\[
+q^*:=\klinv(p,\varepsilon).
+\]
+If \(\varepsilon=0\), then Lemma~\ref{lem:klinv-well-defined} gives
+\[
+q^*=p,
+\]
+so equality holds.
+
+Now suppose \(\varepsilon>0\). If \(p<1\), then
+Lemma~\ref{lem:klinv-well-defined} gives
+\[
+q^*\in(p,1)
+\qquad\text{and}\qquad
+\kl(p\|q^*)=\varepsilon.
+\]
+By Lemma~\ref{lem:strict-pinsker},
+\[
+\varepsilon
+=
+\kl(p\|q^*)
+>
+2(q^*-p)^2.
+\]
+Hence
+\[
+q^*
+<
+p+\sqrt{\varepsilon/2}.
+\]
+
+If \(p=1\), then the feasible set in the definition of \(\klinv\) is
+\([1,1]\). Therefore
+\[
+\klinv(1,\varepsilon)=1
+<
+1+\sqrt{\varepsilon/2}
+\]
+for every \(\varepsilon>0\). Notice that this conclusion does not rely on
+the false statement \(\kl(1\|q)=+\infty\) for all \(q<1\); in fact
+\[
+\kl(1\|q)=\ln(1/q)
+\]
+for \(q\in(0,1]\).
+
+Now apply the preceding inequality with
+\[
+p=\hat L_{S_1}(Q),
+\qquad
+\varepsilon=\varepsilon_{\mathrm{Ma}},
+\]
+to get
+\[
+B_{\kl}^{\mathrm{Ma}}
+=
+\klinv(\hat L_{S_1}(Q),\varepsilon_{\mathrm{Ma}})
+\le
+\hat L_{S_1}(Q)+\sqrt{\varepsilon_{\mathrm{Ma}}/2}
+=
+B_{\sqrt{}}^{\mathrm{Ma}}.
+\]
+By Lemma~\ref{lem:maurer},
+\[
+\varepsilon_{\mathrm{Ma}}
+\le
+\varepsilon_{\mathrm{Mc}},
+\]
+and since \(x\mapsto\sqrt{x}\) is strictly increasing on
+\([0,\infty)\),
+\[
+B_{\sqrt{}}^{\mathrm{Ma}}
+\le
+B_{\sqrt{}}^{\mathrm{Mc}},
+\]
+with strict inequality whenever
+\[
+\varepsilon_{\mathrm{Ma}}<\varepsilon_{\mathrm{Mc}}.
+\]
+For \(n_1\ge2\), Lemma~\ref{lem:maurer} gives
+\[
+C_{\mathrm{Ma}}(n_1,\delta)<C_{\mathrm{Mc}}(n_1,\delta),
+\]
+and hence
+\[
+\varepsilon_{\mathrm{Ma}}<\varepsilon_{\mathrm{Mc}}.
+\]
+\end{proof}
+```
+
+Add this remark if square-root bounds are clipped in your empirical tables.
+
+```latex
+\begin{remark}[Clipped square-root certificates]
+The strict comparison in Theorem~\ref{thm:comparison} is for the
+unclipped square-root expression
+\[
+p+\sqrt{\varepsilon/2}.
+\]
+If one instead reports the clipped value
+\[
+\min\{1,\;p+\sqrt{\varepsilon/2}\},
+\]
+then strictness can fail, for example at \(p=1\), where both the
+kl-inverse and the clipped square-root bound equal \(1\). The non-strict
+inequality remains valid after clipping.
+\end{remark}
+```
+
+Replace the empirical non-vacuity remark by this.
+
+```latex
+\begin{remark}[Empirical non-vacuity is separate from the comparison theorem]
+Theorem~\ref{thm:comparison} is a purely analytic comparison between
+idealized bound forms. Formal non-vacuity requires a concrete certified
+witness. In Section~\ref{sec:empirical}, the theorem-level non-vacuity
+claim should therefore be stated using the returned certified endpoints:
+\[
+\widehat B_{\mathrm{cert}}(\lambda)<1
+\qquad
+\text{for all displayed witness configurations }\lambda.
+\]
+Supplementary plug-in sweeps are evidence only unless their Monte Carlo,
+KL, numerical, and familywise confidence budgets are included in the same
+simultaneous certificate.
+\end{remark}
+```
+
+---
+
+# 9. Fix Kendall tie handling and the duplicated line
+
+Replace the statement of Theorem `\ref{thm:kendall}` by this version.
+
+```latex
+\begin{theorem}[Audit-certified Kendall tau lower bound]
+\label{thm:kendall}
+Let \(T\sim\mathcal D^{n_2}\) be an audit sample independent of
+\((S_0,S_1)\). Let \(U\) denote non-audit randomness independent of \(T\)
+conditional on \((S_0,S_1)\), and let \(V\) denote auxiliary
+audit-computation randomness independent of \(T\) conditional on
+\((S_0,S_1,U)\). Let
+\[
+\Lambda=\{\lambda_1,\dots,\lambda_M\}
+\]
+be a fixed finite family with \(M\ge2\). For each
+\(\lambda\in\Lambda\), let \(B_\lambda\) be measurable with respect to
+\((S_0,S_1,U)\), and let
+\[
+I_\lambda=[\ell_\lambda,u_\lambda]
+\]
+be measurable with respect to \((S_0,S_1,U,T,V)\). Assume there is an
+event \(E_{\mathrm{audit}}\), measurable with respect to
+\((S_0,S_1,U,T,V)\), such that
+\[
+\Pr(E_{\mathrm{audit}}\mid S_0,S_1,U)\ge1-\alpha
+\]
+and, on \(E_{\mathrm{audit}}\),
+\[
+L_{\mathcal D}(Q_\lambda)\in I_\lambda
+\qquad
+\text{for all }\lambda\in\Lambda.
+\]
+
+To define \(\tau_a\) in the presence of ties, fix deterministic total-order
+extensions of the certificate values and of the true-risk values. These
+tie-breaking rules must not depend on the audit sample \(T\). Counted
+pairs below are strictly ordered by the audit intervals, so true-risk ties
+can only occur among uncounted pairs, which are pessimistically treated as
+discordant in the lower bound.
+
+Let
+\[
+N:=\binom{M}{2},
+\]
+and let \(C\) be the number of unordered pairs
+\(\{\lambda,\lambda'\}\subset\Lambda\) such that either
+\[
+B_\lambda<B_{\lambda'}
+\quad\text{and}\quad
+u_\lambda<\ell_{\lambda'},
+\]
+or
+\[
+B_{\lambda'}<B_\lambda
+\quad\text{and}\quad
+u_{\lambda'}<\ell_\lambda.
+\]
+Then, on \(E_{\mathrm{audit}}\),
+\[
+\tau_a(B,L_{\mathcal D})
+\ge
+\frac{2C}{N}-1.
+\]
+In particular, if \(C=N\), then
+\[
+\tau_a(B,L_{\mathcal D})=1.
+\]
+\end{theorem}
+```
+
+The existing proof is basically fine. You can keep it, or replace the first sentence by:
+
+```latex
+On \(E_{\mathrm{audit}}\), every counted pair is certified concordant under
+the chosen total-order extensions.
+```
+
+---
+
+# 10. Fix Criterion 3 to use the returned certificate
+
+Replace Definition `\ref{def:criterion3}` by this.
+
+```latex
+\begin{definition}[Criterion~3 at threshold \(\tau_0\)]
+\label{def:criterion3}
+Fix a finite family \(\Lambda\) with \(|\Lambda|\ge2\). We say that the
+predictive-tightness criterion is satisfied at threshold
+\(\tau_0\in[-1,1]\) if
+\[
+\tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})\ge\tau_0,
+\]
+where
+\[
+\widehat B_{\mathrm{cert}}
+:=
+\left(
+\widehat B_{\mathrm{cert}}(Q_\lambda)
+\right)_{\lambda\in\Lambda}
+\]
+is the vector of returned certified numerical endpoints. For the explicit
+witness families in Section~\ref{sec:empirical}, the two thresholds used
+in the manuscript are
+\[
+\tau_0^{(5)}:=0.8
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(5)},
+\qquad
+\tau_0^{(4)}:=1
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(4)}.
+\]
+\end{definition}
+```
+
+---
+
+# 11. Direct monotonicity fix
+
+Claude is right that (p_{\mathrm{cert}}(\lambda')<1) is stronger than needed. Also, because the direct monotonicity theorem concerns the analytic slack expression, it should not be confused with the returned numerical endpoint. Replace the preamble and theorem with this.
+
+```latex
+For a hyperparameter grid \(\Lambda\) with associated posteriors
+\(\{Q_\lambda\}_{\lambda\in\Lambda}\), write
+\[
+\KL_{ub}(\lambda):=\KL_{ub}(Q_\lambda).
+\]
+For this theorem only, define the formal analytic slack envelope
+\[
+B_{\mathrm{env}}(\lambda)
+:=
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right)
++
+\eta_{num}(\lambda).
+\]
+This theorem concerns \(B_{\mathrm{env}}\), not the returned numerical
+endpoint \(\widehat B_{\mathrm{cert}}\).
+
+\begin{theorem}[Direct monotonicity]
+\label{thm:monotonicity}
+Assume
+\[
+p_{\mathrm{cert}}(\lambda)
+<
+p_{\mathrm{cert}}(\lambda')
+\le
+1,
+\]
+\[
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\le
+\varepsilon_{pb}^{\mathrm{cert}}(Q_{\lambda'}),
+\]
+and
+\[
+\eta_{num}(\lambda)
+\le
+\eta_{num}(\lambda').
+\]
+Then
+\[
+B_{\mathrm{env}}(\lambda)<B_{\mathrm{env}}(\lambda').
+\]
+\end{theorem}
+
+\begin{proof}
+Since
+\[
+\KL_{ub}(\lambda)\ge0
+\]
+and
+\[
+C(n_1,\delta_{pb})
+=
+\ln(2\sqrt{n_1}/\delta_{pb})>0
+\]
+for \(n_1\ge1\) and \(\delta_{pb}\in(0,1)\), we have
+\[
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)>0.
+\]
+By strict monotonicity of \(\klinv\) in its first argument,
+Theorem~\ref{thm:mono-p},
+\[
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right)
+<
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda'),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right).
+\]
+By weak monotonicity of \(\klinv\) in its second argument,
+Theorem~\ref{thm:mono-eps},
+\[
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda'),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right)
+\le
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda'),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_{\lambda'})
+\right).
+\]
+Combining,
+\[
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right)
+<
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda'),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_{\lambda'})
+\right).
+\]
+Adding \(\eta_{num}(\lambda)\) to the left and
+\(\eta_{num}(\lambda')\) to the right preserves strict inequality because
+\[
+\eta_{num}(\lambda)\le\eta_{num}(\lambda').
+\]
+Therefore
+\[
+B_{\mathrm{env}}(\lambda)<B_{\mathrm{env}}(\lambda').
+\]
+\end{proof}
+
+\begin{remark}[Ordering returned endpoints]
+The returned endpoints satisfy
+\[
+B_{\mathrm{ana}}(\lambda)
+\le
+\widehat B_{\mathrm{cert}}(\lambda)
+\le
+B_{\mathrm{ana}}(\lambda)+\eta_{num}(\lambda).
+\]
+Therefore orderings of \(B_{\mathrm{env}}\) or \(B_{\mathrm{ana}}\) do not
+automatically imply the same ordering for
+\(\widehat B_{\mathrm{cert}}\), or conversely, unless the numerical
+separation is certified. In the master theorem, ranking should be computed
+directly from the returned endpoints
+\[
+\widehat B_{\mathrm{cert}}(\lambda).
+\]
+\end{remark}
+```
+
+---
+
+# 12. Replace the master theorem
+
+This version fixes the numerical endpoint, (U,V) independence, audit event, and post-hoc family issue.
+
+```latex
+\begin{theorem}[Certified sample-split Gibbs framework for all three criteria]
+\label{thm:master}
+Let \(T\sim\mathcal D^{n_2}\) be an audit sample independent of
+\((S_0,S_1)\), and let
+\[
+\Lambda=\{\lambda_1,\dots,\lambda_M\}
+\]
+be a fixed finite family with \(M\ge2\). For each
+\(\lambda\in\Lambda\), let:
+\begin{itemize}
+    \item \(P_\lambda=P_\lambda(S_0)\) be a prior depending only on
+    \(S_0\);
+    \item \(Q_\lambda=\mathcal Q_\lambda(S_0,S_1)\) be a measurable
+    posterior-selection rule;
+    \item \(\KL_{ub}(\lambda)\ge
+    \KL(Q_\lambda\|P_\lambda)\) be a certified upper bound;
+    \item \(\widehat B_{\mathrm{cert}}(\lambda)\) be the returned
+    certified numerical endpoint from
+    Corollary~\ref{cor:certificate-numerical};
+    \item \(I_\lambda=[\ell_\lambda,u_\lambda]\) be an audit interval for
+    \(L_{\mathcal D}(Q_\lambda)\).
+\end{itemize}
+
+Let \(U\) denote all certificate-side randomness used to construct the
+values
+\[
+\{\widehat B_{\mathrm{cert}}(\lambda):\lambda\in\Lambda\}.
+\]
+Assume
+\[
+U\perp T \mid (S_0,S_1).
+\]
+Let \(V\) denote any auxiliary audit-computation randomness, and assume
+\[
+V\perp T \mid (S_0,S_1,U).
+\]
+
+For each \(\lambda\in\Lambda\), allocate failure budgets
+\[
+\delta_{pb,\lambda},
+\qquad
+\delta_{mc,\lambda},
+\qquad
+\delta_{num,\lambda}.
+\]
+For deterministic certified numerical inversion, take
+\[
+\delta_{num,\lambda}=0.
+\]
+
+Assume the audit intervals satisfy the following simultaneous coverage
+condition: there exists an event \(E_{\mathrm{audit}}\), measurable with
+respect to \((S_0,S_1,U,T,V)\), such that
+\[
+\Pr(E_{\mathrm{audit}}\mid S_0,S_1,U)\ge1-\alpha
+\]
+and, on \(E_{\mathrm{audit}}\),
+\[
+L_{\mathcal D}(Q_\lambda)\in I_\lambda
+\qquad
+\text{for all }\lambda\in\Lambda.
+\]
+
+Define
+\[
+\Delta
+:=
+\sum_{\lambda\in\Lambda}
+\left(
+\delta_{pb,\lambda}
++
+\delta_{mc,\lambda}
++
+\delta_{num,\lambda}
+\right)
++
+\alpha.
+\]
+
+Assume all certificate computations and audit-interval computations are
+polynomial-time in the stated problem parameters. Then, for
+\(\mathcal D^{|S_0|}\)-almost every \(S_0\), with probability at least
+\(1-\Delta\) over \(S_1\), all certificate-side randomness, the audit
+sample \(T\), and all audit-computation randomness, the following hold
+simultaneously:
+
+\begin{enumerate}
+    \item[\textup{(I)}] \textbf{Certified non-vacuity bound.}
+    For every \(\lambda\in\Lambda\),
+    \[
+    L_{\mathcal D}(Q_\lambda)
+    \le
+    \widehat B_{\mathrm{cert}}(\lambda).
+    \]
+    Consequently, if
+    \[
+    \widehat B_{\mathrm{cert}}(\lambda)<1
+    \qquad
+    \text{for all }\lambda\in\Lambda,
+    \]
+    then the entire family is formally non-vacuous.
+
+    \item[\textup{(II)}] \textbf{Polynomial-time certificate evaluation.}
+    All returned certificate values
+    \[
+    \widehat B_{\mathrm{cert}}(\lambda)
+    \]
+    and all audit intervals \(I_\lambda\) are computable in polynomial
+    time.
+
+    \item[\textup{(III)}] \textbf{Certified predictive tightness.}
+    Let \(C\) be the number of certified concordant pairs from
+    Theorem~\ref{thm:kendall}, applied with
+    \[
+    B_\lambda:=\widehat B_{\mathrm{cert}}(\lambda).
+    \]
+    Then
+    \[
+    \tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})
+    \ge
+    \frac{2C}{\binom{|\Lambda|}{2}}-1.
+    \]
+    In particular, if every pair is certified concordant, then
+    \[
+    \tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})=1.
+    \]
+    Therefore the realized family satisfies Criterion~3 at every threshold
+    \(\tau_0\) with
+    \[
+    \tau_0
+    \le
+    \frac{2C}{\binom{|\Lambda|}{2}}-1.
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For each \(\lambda\in\Lambda\), let \(E_{\mathrm{cert},\lambda}\) be the
+event on which Corollary~\ref{cor:certificate-numerical} gives
+\[
+L_{\mathcal D}(Q_\lambda)
+\le
+\widehat B_{\mathrm{cert}}(\lambda).
+\]
+By Theorem~\ref{thm:certificate} and
+Corollary~\ref{cor:certificate-numerical},
+\[
+\Pr(E_{\mathrm{cert},\lambda}^c\mid S_0)
+\le
+\delta_{pb,\lambda}
++
+\delta_{mc,\lambda}
++
+\delta_{num,\lambda}
+\]
+for \(\mathcal D^{|S_0|}\)-almost every \(S_0\).
+
+Let
+\[
+E
+:=
+\left(
+\bigcap_{\lambda\in\Lambda}
+E_{\mathrm{cert},\lambda}
+\right)
+\cap
+E_{\mathrm{audit}}.
+\]
+On \(E\), part \textup{(I)} follows immediately.
+
+Part \textup{(II)} follows from Theorem~\ref{thm:polytime} and the
+assumed polynomial-time computability of the audit intervals.
+
+For part \textup{(III)}, apply Theorem~\ref{thm:kendall} with
+\[
+B_\lambda:=\widehat B_{\mathrm{cert}}(\lambda).
+\]
+On \(E_{\mathrm{audit}}\), and hence on \(E\), it gives
+\[
+\tau_a(\widehat B_{\mathrm{cert}},L_{\mathcal D})
+\ge
+\frac{2C}{\binom{|\Lambda|}{2}}-1.
+\]
+
+It remains to control the failure probability. By the union bound,
+\[
+\Pr(E^c\mid S_0)
+\le
+\sum_{\lambda\in\Lambda}
+\Pr(E_{\mathrm{cert},\lambda}^c\mid S_0)
++
+\Pr(E_{\mathrm{audit}}^c\mid S_0).
+\]
+For the audit term, use the tower property:
+\[
+\Pr(E_{\mathrm{audit}}^c\mid S_0)
+=
+\mathbb E\!\left[
+\Pr(E_{\mathrm{audit}}^c\mid S_0,S_1,U)
+\,\middle|\,
+S_0
+\right]
+\le
+\alpha.
+\]
+Therefore
+\[
+\Pr(E^c\mid S_0)
+\le
+\sum_{\lambda\in\Lambda}
+\left(
+\delta_{pb,\lambda}
++
+\delta_{mc,\lambda}
++
+\delta_{num,\lambda}
+\right)
++
+\alpha
+=
+\Delta.
+\]
+Hence
+\[
+\Pr(E\mid S_0)\ge1-\Delta.
+\]
+\end{proof}
+```
+
+Add this remark after the master theorem.
+
+```latex
+\begin{remark}[No post-hoc audit-based family selection]
+Theorem~\ref{thm:master} assumes that \(\Lambda\) is fixed before the
+audit sample \(T\) is inspected. The same proof also covers a random finite
+family \(\Lambda\) selected by a rule measurable with respect to
+\((S_0,S_1,U)\), provided the confidence budgets are assigned before using
+\(T\) and the simultaneous audit event covers the realized family.
+
+If \(\Lambda\) is selected after inspecting audit intervals or audit losses
+computed from \(T\), the theorem does not apply as stated. In that case,
+one must either include the entire candidate sweep in the simultaneous
+audit guarantee, or use a separate audit split for post-selection
+validation.
+\end{remark}
+```
+
+Replace the final witness sentence by:
+
+```latex
+Consequently, any explicit finite family \(\Lambda\), fixed independently
+of the audit sample \(T\) or selected by a non-audit-measurable rule as in
+the preceding remark, is a rigorous witness family whenever
+\[
+\widehat B_{\mathrm{cert}}(\lambda)<1
+\qquad
+\text{for every }\lambda\in\Lambda,
+\]
+and its audit-certified Kendall lower bound satisfies
+\[
+\frac{2C}{\binom{|\Lambda|}{2}}-1\ge\tau_0.
+\]
+```
+
+---
+
+# 13. (n_1\ge8) fix
+
+Claude is right that (n_1\ge8) is not used later except as a hypothesis of the cited PAC-Bayes-kl theorem. This is not a mathematical error if you keep it as an assumption, but it is over-strong unless the cited input theorem really requires it.
+
+The safest patch is a remark.
+
+```latex
+\begin{remark}[Sample-size condition]
+The assumption \(n_1\ge8\) is used only through the cited
+PAC-Bayes-kl input theorem, Theorem~\ref{thm:pac-bayes-kl}. All subsequent
+arguments remain valid for any smaller sample-size range for which that
+input theorem is available with the stated constant
+\[
+C(n_1,\delta)=\ln(2\sqrt{n_1}/\delta).
+\]
+If the cited version of the PAC-Bayes-kl inequality holds for all
+\(n_1\ge2\), or for all \(n_1\ge1\), then \(n_1\ge8\) may be replaced
+throughout by that weaker condition.
+\end{remark}
+```
+
+I would not blindly replace (n_1\ge8) everywhere unless you have verified the exact sample-size range of the specific cited theorem form.
+
+---
+
+## Bottom line
+
+Claude’s criticisms are mostly valid. The most important fixes are the same ones I flagged earlier:
+
+1. Use the returned numerical endpoint (\widehat B_{\mathrm{cert}}), not the formal envelope (B_{\mathrm{ana}}+\eta_{num}), for computed non-vacuity and Kendall ranking.
+
+2. Make the conditional sample-split structure explicit.
+
+3. Add full boundary conventions for Bernoulli KL.
+
+4. Fix the false (p=1) statement in the comparison proof.
+
+5. Treat certified bisection as either an exact-real monotone inversion argument or an interval-arithmetic certified routine.
+
+6. Patch the endpoint cases in monotonicity of (\klinv) in (p).
+
+After these changes, the proof’s main structure is sound.
+
+if i use the notation you recommended(Below are coherent drop-in LaTeX fixes. I recommend adopting one notation convention throughout:
+
+B
+ana
+	​
+
+(Q)
+
+is the exact analytic kl-inverse certificate,
+
+B
+cert
+	​
+
+(Q)
+
+is the returned certified numerical upper endpoint, and
+
+B
+env
+	​
+
+(Q):=B
+ana
+	​
+
+(Q)+η
+num
+	​
+
+
+is the optional formal slack envelope. Use 
+B
+cert
+	​
+
+ for non-vacuity and Kendall ranking.). Which ones need to be fixed? Did you point out all areas in my proof where I had to change this notation? 
+
+No — I did **not** previously enumerate every notation-propagation point in your proof. I pointed out the main theorem-level places, but after checking the exact pasted proof, there are additional occurrences that need changing, especially in the **polynomial-time theorem** and the **compact-continuous-(\Lambda) remark**.
+
+If you adopt the convention
+
+[
+B_{\mathrm{ana}}(Q)
+===================
+
+\klinv!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right),
+]
+
+[
+B_{\mathrm{cert}}(Q)
+====================
+
+\text{the returned certified numerical upper endpoint},
+]
+
+and
+
+[
+B_{\mathrm{env}}(Q)
+:=
+B_{\mathrm{ana}}(Q)+\eta_{num},
+]
+
+then the rule is:
+
+[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+]
+
+Use (B_{\mathrm{cert}}) for **computed non-vacuity** and **Kendall ranking**. Use (B_{\mathrm{env}}) only when you really mean the formal analytic-plus-tolerance envelope.
+
+The most important warning is: **do not blindly replace every old (B_{\mathrm{cert}}) by (B_{\mathrm{env}})**. In some places old (B_{\mathrm{cert}}) meant “formal envelope”; in other places it should become the new returned endpoint. Below is the full semantic replacement checklist.
+
+---
+
+# 1. Setup / certificate-parameter bullets
+
+Your original setup says:
+
+```latex
+\item $B_{\mathrm{cert}}^{num}(Q)$: the certified upper endpoint returned by the numerical inversion routine, satisfying $B_{\mathrm{ana}}(Q) \le B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{ana}}(Q) + \eta_{num}$. We write $B_{\mathrm{cert}}(Q):=B_{\mathrm{ana}}(Q)+\eta_{num}$ for the resulting formal numerical envelope, so that always $B_{\mathrm{ana}}(Q)\le B_{\mathrm{cert}}^{num}(Q)\le B_{\mathrm{cert}}(Q)$.
+```
+
+Replace it with:
+
+```latex
+\item \(B_{\mathrm{ana}}(Q)\): the exact analytic kl-inverse certificate,
+\[
+B_{\mathrm{ana}}(Q)
+:=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+
+\item \(B_{\mathrm{cert}}(Q)\): the returned certified numerical upper
+endpoint produced by the inversion routine. It is required to satisfy
+\[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Thus \(B_{\mathrm{cert}}(Q)\) is the computable certificate value used for
+non-vacuity and ranking.
+
+\item \(B_{\mathrm{env}}(Q)\): the optional formal slack envelope
+\[
+B_{\mathrm{env}}(Q)
+:=
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Hence
+\[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+\]
+```
+
+After this change, you should eliminate (B_{\mathrm{cert}}^{num}) entirely unless you want to keep it as an alias. I recommend eliminating it.
+
+---
+
+# 2. Corollary “Returned numerical certificate”
+
+Your current corollary still uses old notation. Replace the whole corollary with this.
+
+```latex
+\begin{corollary}[Returned numerical certificate]
+\label{cor:certificate-numerical}
+Suppose a deterministic certified inversion routine returns
+\(B_{\mathrm{cert}}(Q)\) satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Define the formal slack envelope
+\[
+B_{\mathrm{env}}(Q)
+:=
+B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+Then, on the same event as Theorem~\ref{thm:certificate},
+\[
+L_{\mathcal D}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+\]
+If the inversion routine is randomized, an additional numerical failure
+budget \(\delta_{num}\) may be included in the obvious way: the displayed
+sandwich condition is then required to hold on a numerical event of
+conditional probability at least \(1-\delta_{num}\).
+\end{corollary}
+```
+
+And replace the proof of the corollary with:
+
+```latex
+\begin{proof}[Proof of Corollary~\ref{cor:certificate-numerical}]
+On the event from Theorem~\ref{thm:certificate}, we have
+\[
+L_{\mathcal D}(Q)\le B_{\mathrm{ana}}(Q).
+\]
+By the certified numerical sandwich,
+\[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}
+=
+B_{\mathrm{env}}(Q).
+\]
+Therefore
+\[
+L_{\mathcal D}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q).
+\]
+\end{proof}
+```
+
+---
+
+# 3. Numerical-output remark
+
+Your current remark says ranking statements are stated for old (B_{\mathrm{cert}}) and transfer to (B_{\mathrm{cert}}^{num}). Under the new notation, that should be removed.
+
+Replace the remark by:
+
+```latex
+\begin{remark}[Analytic envelope versus numerical output]
+\label{rem:numerical}
+The analytic certificate is
+\[
+B_{\mathrm{ana}}(Q)
+=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right).
+\]
+The computed certificate value is the returned certified endpoint
+\(B_{\mathrm{cert}}(Q)\), satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q),
+\qquad
+B_{\mathrm{env}}(Q):=B_{\mathrm{ana}}(Q)+\eta_{num}.
+\]
+All computed non-vacuity statements and Kendall-ranking statements in the
+main theorem use \(B_{\mathrm{cert}}\), not \(B_{\mathrm{env}}\).
+
+If one wants to certify a statement about the formal envelope
+\(B_{\mathrm{env}}\) from the returned value alone, a sufficient condition
+for \(B_{\mathrm{env}}(Q)<1\) is
+\[
+B_{\mathrm{cert}}(Q)+\eta_{num}<1,
+\]
+because
+\[
+B_{\mathrm{env}}(Q)
+=
+B_{\mathrm{ana}}(Q)+\eta_{num}
+\le
+B_{\mathrm{cert}}(Q)+\eta_{num}.
+\]
+For non-vacuity of the actual returned risk certificate, however, the
+natural and sufficient condition is simply
+\[
+B_{\mathrm{cert}}(Q)<1.
+\]
+\end{remark}
+```
+
+---
+
+# 4. Polynomial-time theorem
+
+Your current polynomial-time theorem says:
+
+```latex
+a value $B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{cert}}(Q)$ satisfying ...
+```
+
+Under the new notation, replace the theorem statement’s first paragraph by:
+
+```latex
+Let \(T_{\mathrm{samp}}(Q)\) denote the cost of drawing one sample
+\(\theta\sim Q\) from the representation of \(Q\), let
+\(T_{\mathrm{fwd}}\) denote the cost of evaluating one weight sample
+\(h_\theta\) on the full evaluation dataset \(S_1\), and let
+\(T_{\mathrm{KL}}\) denote the cost of computing \(\KL_{ub}(Q)\). For a
+fixed posterior \(Q\), a returned certificate \(B_{\mathrm{cert}}(Q)\)
+satisfying
+\[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{env}}(Q)
+\]
+and therefore, on the high-probability event,
+\[
+L_{\mathcal D}(Q)\le B_{\mathrm{cert}}(Q),
+\]
+is computable in time
+\[
+O\!\left(
+T_{\mathrm{KL}}
++
+m\bigl(T_{\mathrm{samp}}(Q)+T_{\mathrm{fwd}}\bigr)
++
+\log_2(1/\eta_{num})
+\right),
+\]
+where \(m\) is the Monte Carlo sample count.
+```
+
+Then replace the proof sentence
+
+```latex
+The numerical certificate $B_{\mathrm{cert}}^{num}(Q) \le B_{\mathrm{cert}}(Q)$ for a single posterior $Q$ is computed by the following three-phase procedure:
+```
+
+with:
+
+```latex
+The returned numerical certificate \(B_{\mathrm{cert}}(Q)\) for a single
+posterior \(Q\) is computed by the following three-phase procedure:
+```
+
+And replace the Phase 3 paragraph by:
+
+```latex
+\emph{Phase~3: kl-inverse bisection.} Compute a certified upper endpoint
+\(B_{\mathrm{cert}}(Q)\) for
+\[
+B_{\mathrm{ana}}(Q)
+=
+\klinv\!\left(
+p_{\mathrm{cert}},
+\varepsilon_{pb}^{\mathrm{cert}}(Q)
+\right)
+\]
+such that
+\[
+B_{\mathrm{ana}}(Q)
+\le
+B_{\mathrm{cert}}(Q)
+\le
+B_{\mathrm{ana}}(Q)+\eta_{num}
+=
+B_{\mathrm{env}}(Q).
+\]
+If \(p_{\mathrm{cert}}=1\), then
+\[
+B_{\mathrm{ana}}(Q)=1,
+\]
+so the routine returns \(B_{\mathrm{cert}}(Q)=1\). If
+\(p_{\mathrm{cert}}<1\), then
+\(q\mapsto\kl(p_{\mathrm{cert}}\|q)\) is continuous and strictly increasing
+on \([p_{\mathrm{cert}},1)\), with limit \(+\infty\) as \(q\uparrow1\).
+A certified monotone bisection routine therefore returns an upper endpoint
+within additive tolerance \(\eta_{num}\). To achieve bracket width
+\(\eta_{num}\), bisection requires
+\[
+\left\lceil \log_2(1/\eta_{num})\right\rceil
+\]
+steps up to harmless constants. In the bit model, the comparisons
+\(\kl(p_{\mathrm{cert}}\|q)\le\varepsilon_{pb}^{\mathrm{cert}}\) must be
+performed with certified arithmetic or outward-rounded interval arithmetic.
+```
+
+---
+
+# 5. Compact-continuous-(\Lambda) remark
+
+This is one place I did **not** explicitly flag before. Your current text says:
+
+```latex
+the certificate map $\lambda \mapsto B_{\mathrm{cert}}(\lambda)$ is Lipschitz
+```
+
+But under the new notation, (B_{\mathrm{cert}}) is the returned output of a numerical routine. That returned output need not be Lipschitz unless the routine is specified to preserve a Lipschitz selector. The clean fix is to state Lipschitzness for (B_{\mathrm{ana}}) or (B_{\mathrm{env}}), not for (B_{\mathrm{cert}}).
+
+Replace the compact-(\Lambda) remark by:
+
+```latex
+\emph{Remark (extension to compact continuous \(\Lambda\)).}
+The finite-grid result extends to compact
+\(\Lambda\subset\mathbb R^d\) via standard covering-number arguments,
+under additional regularity. Assuming
+\(\lambda\mapsto\KL(Q_\lambda\|P)\) is \(L_K\)-Lipschitz,
+\(\lambda\mapsto \hat L_{S_1}(Q_\lambda)\) is \(L_L\)-Lipschitz, and
+\(p_{\mathrm{cert}}(\lambda)<1\) for all \(\lambda\in\Lambda\), the
+analytic envelope map
+\[
+\lambda\mapsto B_{\mathrm{ana}}(\lambda)
+=
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right)
+\]
+is Lipschitz on \(\Lambda\) under the stated away-from-boundary conditions.
+If \(\eta_{num}(\lambda)\) is constant, or more generally Lipschitz in
+\(\lambda\), then the formal slack envelope
+\[
+B_{\mathrm{env}}(\lambda)
+=
+B_{\mathrm{ana}}(\lambda)+\eta_{num}(\lambda)
+\]
+is also Lipschitz. The derivative bounds follow from
+\[
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\ge
+\frac{C(n_1,\delta_{pb})}{n_1}
+>
+0
+\]
+and from \(p_{\mathrm{cert}}(\lambda)<1\), which ensure that the inverse
+is evaluated away from its singular boundary. Denoting by \(L_{\mathrm{env}}\)
+a Lipschitz constant for \(B_{\mathrm{env}}\), an
+\(\varepsilon_{\mathrm{net}}\)-net of size
+\[
+M
+\le
+\left(
+\frac{2R L_{\mathrm{env}}}{\varepsilon_{\mathrm{approx}}}
+\right)^d
+\]
+then covers \(\Lambda\) to certificate accuracy
+\(\varepsilon_{\mathrm{approx}}\), yielding polynomial total runtime for
+fixed \(d\). A full proof of this extension is omitted; the main results
+use only finite grids.
+```
+
+---
+
+# 6. Empirical non-vacuity remark in the comparison section
+
+Your current text says:
+
+```latex
+where all five displayed formal certificates satisfy $B_{\mathrm{cert}}<1$.
+```
+
+Under the new notation, replace it by:
+
+```latex
+where all five displayed returned certified endpoints satisfy
+\[
+B_{\mathrm{cert}}<1.
+\]
+```
+
+So the full remark can be:
+
+```latex
+\begin{remark}[Empirical non-vacuity]
+At theorem level, formal non-vacuity is carried by the explicit
+five-configuration ImageNet family in Section~\ref{sec:empirical}, where
+all five displayed returned certified endpoints satisfy
+\[
+B_{\mathrm{cert}}<1.
+\]
+The larger MNIST and ImageNet sweeps remain supplementary plug-in evidence
+unless their Monte Carlo, KL, numerical, and familywise confidence budgets
+are included in the same simultaneous certificate.
+\end{remark}
+```
+
+---
+
+# 7. Step 3 of the comparison theorem proof
+
+Your current proof says:
+
+```latex
+where all five displayed formal certificates satisfy $B_{\mathrm{cert}}<1$.
+```
+
+Replace that sentence with:
+
+```latex
+Section~\ref{sec:empirical} provides this theorem-level witness via the
+explicit five-configuration family \(\Lambda_{\mathrm{Img}}^{(5)}\), where
+all five displayed returned certified endpoints satisfy
+\[
+B_{\mathrm{cert}}<1.
+\]
+The broader 80-configuration ImageNet sweep is retained as supplementary
+plug-in evidence unless its Monte Carlo, KL, numerical, and familywise
+confidence budgets are included in the simultaneous certificate.
+```
+
+I would also rename the theorem from:
+
+```latex
+\begin{theorem}[Comparison theorem and non-vacuity]
+```
+
+to:
+
+```latex
+\begin{theorem}[Comparison theorem]
+```
+
+because non-vacuity is not proven by the comparison theorem itself; it is proven by the certified empirical witness.
+
+---
+
+# 8. Criterion 3 definition
+
+Your current Criterion 3 says:
+
+```latex
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D})\ge \tau_0.
+```
+
+This is now correct **if** (B_{\mathrm{cert}}) means the returned certified endpoint. Add one clarifying sentence so no one reads it as the old formal envelope.
+
+Replace the definition by:
+
+```latex
+\begin{definition}[Criterion~3 at threshold \(\tau_0\)]
+\label{def:criterion3}
+Fix a finite family \(\Lambda\) with \(|\Lambda|\ge2\). Let
+\[
+B_{\mathrm{cert}}
+:=
+\left(
+B_{\mathrm{cert}}(Q_\lambda)
+\right)_{\lambda\in\Lambda}
+\]
+denote the vector of returned certified numerical endpoints. We say that
+the predictive-tightness criterion is satisfied at threshold
+\(\tau_0\in[-1,1]\) if
+\[
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D})\ge \tau_0.
+\]
+For the explicit witness families in Section~\ref{sec:empirical}, the two
+thresholds used in the manuscript are
+\[
+\tau_0^{(5)}:=0.8
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(5)},
+\qquad
+\tau_0^{(4)}:=1
+\qquad\text{for }\Lambda_{\mathrm{Img}}^{(4)}.
+\]
+\end{definition}
+```
+
+---
+
+# 9. Direct monotonicity theorem
+
+This one is subtle. Your current direct monotonicity theorem proves monotonicity of the expression
+
+[
+\klinv(\cdot,\cdot)+\eta_{num}.
+]
+
+That is **not** the returned numerical endpoint (B_{\mathrm{cert}}). It is the formal envelope (B_{\mathrm{env}}).
+
+So in this section, you should rename the theorem to concern (B_{\mathrm{env}}), not (B_{\mathrm{cert}}).
+
+Replace the preamble and theorem by:
+
+```latex
+For a hyperparameter grid \(\Lambda\) with associated posteriors
+\(\{Q_\lambda\}_{\lambda\in\Lambda}\), write
+\[
+\KL_{ub}(\lambda):=\KL_{ub}(Q_\lambda).
+\]
+For this theorem only, define the formal slack envelope
+\[
+B_{\mathrm{env}}(\lambda)
+:=
+\klinv\!\left(
+p_{\mathrm{cert}}(\lambda),
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\right)
++
+\eta_{num}(\lambda).
+\]
+This theorem concerns \(B_{\mathrm{env}}\). It does not by itself prove an
+ordering of the returned numerical endpoints \(B_{\mathrm{cert}}\), unless
+the numerical routine is also known to preserve the relevant ordering or
+the ordering is certified with an explicit separation margin.
+
+\begin{theorem}[Direct monotonicity of the formal envelope]
+\label{thm:monotonicity}
+Assume
+\[
+p_{\mathrm{cert}}(\lambda)
+<
+p_{\mathrm{cert}}(\lambda')
+\le
+1,
+\]
+\[
+\varepsilon_{pb}^{\mathrm{cert}}(Q_\lambda)
+\le
+\varepsilon_{pb}^{\mathrm{cert}}(Q_{\lambda'}),
+\]
+and
+\[
+\eta_{num}(\lambda)
+\le
+\eta_{num}(\lambda').
+\]
+Then
+\[
+B_{\mathrm{env}}(\lambda)
+<
+B_{\mathrm{env}}(\lambda').
+\]
+\end{theorem}
+```
+
+Then replace the last line of the proof:
+
+```latex
+Therefore $B_{\mathrm{cert}}(\lambda) < B_{\mathrm{cert}}(\lambda')$.
+```
+
+with:
+
+```latex
+Therefore
+\[
+B_{\mathrm{env}}(\lambda)<B_{\mathrm{env}}(\lambda').
+\]
+```
+
+And replace every occurrence of (B_{\mathrm{cert}}) inside this direct-monotonicity section by (B_{\mathrm{env}}).
+
+Add this after the theorem:
+
+```latex
+\begin{remark}[Returned endpoints versus formal envelopes]
+The returned endpoints satisfy
+\[
+B_{\mathrm{ana}}(\lambda)
+\le
+B_{\mathrm{cert}}(\lambda)
+\le
+B_{\mathrm{env}}(\lambda).
+\]
+Therefore an ordering of \(B_{\mathrm{env}}\) does not automatically imply
+the same ordering of the returned endpoints \(B_{\mathrm{cert}}\), and an
+ordering of \(B_{\mathrm{cert}}\) should be computed directly from the
+returned certified values. If one wants to infer an ordering of
+\(B_{\mathrm{env}}\) from returned values alone, a sufficient condition is
+\[
+B_{\mathrm{cert}}(\lambda)+\eta_{num}(\lambda)
+<
+B_{\mathrm{cert}}(\lambda').
+\]
+In the master theorem and in Criterion~3, the Kendall ranking is taken with
+respect to the returned values \(B_{\mathrm{cert}}\).
+\end{remark}
+```
+
+---
+
+# 10. Master theorem statement
+
+Your current master theorem item says:
+
+```latex
+\item $B_{\mathrm{cert}}(\lambda)$ be the formal numerical certificate envelope
+```
+
+This is wrong under the new notation. Replace that item by:
+
+```latex
+\item \(B_{\mathrm{cert}}(\lambda)\) be the returned certified numerical
+endpoint from Corollary~\ref{cor:certificate-numerical}, satisfying
+\[
+B_{\mathrm{ana}}(\lambda)
+\le
+B_{\mathrm{cert}}(\lambda)
+\le
+B_{\mathrm{env}}(\lambda).
+\]
+```
+
+Then part (I) is good in form, but change the heading and text slightly.
+
+Replace:
+
+```latex
+\item[\textup{(I)}] \textbf{Formal non-vacuity.}
+```
+
+with:
+
+```latex
+\item[\textup{(I)}] \textbf{Certified non-vacuity.}
+```
+
+Replace:
+
+```latex
+Consequently, if the computed values satisfy
+\[
+B_{\mathrm{cert}}(\lambda)<1
+\qquad\text{for all }\lambda\in\Lambda,
+\]
+then the entire family is formally non-vacuous.
+```
+
+with:
+
+```latex
+Consequently, if the returned certified values satisfy
+\[
+B_{\mathrm{cert}}(\lambda)<1
+\qquad\text{for all }\lambda\in\Lambda,
+\]
+then the entire family is formally non-vacuous.
+```
+
+Part (II) currently says:
+
+```latex
+All numerical certificate values $B_{\mathrm{cert}}^{num}(\lambda)$ ...
+```
+
+Replace it by:
+
+```latex
+All returned certificate values \(B_{\mathrm{cert}}(\lambda)\) and all
+audit intervals \(I_\lambda\) are computable in polynomial time.
+```
+
+Part (III) is okay once (B_{\mathrm{cert}}) is defined as the returned endpoint, but I would make it explicit:
+
+```latex
+Let \(C\) be the number of certified concordant pairs from
+Theorem~\ref{thm:kendall}, applied with
+\[
+B_\lambda:=B_{\mathrm{cert}}(\lambda).
+\]
+Then
+\[
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D})
+\ge
+\frac{2C}{\binom{|\Lambda|}{2}}-1.
+\]
+```
+
+Finally, replace the consequence sentence:
+
+```latex
+Consequently, any explicit realized family $\Lambda$ for which all computed formal certificates are strictly below $1$ ...
+```
+
+with:
+
+```latex
+Consequently, any explicit realized family \(\Lambda\) for which all
+returned certified endpoints satisfy
+\[
+B_{\mathrm{cert}}(\lambda)<1
+\qquad
+\text{for every }\lambda\in\Lambda,
+\]
+and for which the audit-certified Kendall lower bound meets the chosen
+threshold \(\tau_0\), is a rigorous witness family for the three closure
+criteria.
+```
+
+---
+
+# 11. Master theorem proof
+
+Your proof currently defines (U) using old (B_{\mathrm{cert}}). Under the new notation, that is now actually fine, because (B_{\mathrm{cert}}) is the returned computed value. But change the wording from “formal certificate values” to “returned certificate values.”
+
+Replace:
+
+```latex
+Let $U$ denote the aggregate certificate-computation randomness appearing in the realized certificate values $\{B_{\mathrm{cert}}(\lambda):\lambda\in\Lambda\}$.
+```
+
+with:
+
+```latex
+Let \(U\) denote the aggregate certificate-computation randomness appearing
+in the returned certificate values
+\[
+\{B_{\mathrm{cert}}(\lambda):\lambda\in\Lambda\}.
+\]
+```
+
+The proof line
+
+```latex
+L_{\mathcal D}(Q_\lambda)\le B_{\mathrm{cert}}(\lambda)
+```
+
+is correct under the new notation.
+
+The Kendall line
+
+```latex
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D})
+```
+
+is also correct under the new notation.
+
+But if you want the proof to be fully clean, replace the event definitions by a single certificate event per (\lambda):
+
+```latex
+For each \(\lambda\in\Lambda\), let \(E_{\mathrm{cert},\lambda}\) be the
+event on which Corollary~\ref{cor:certificate-numerical} gives
+\[
+L_{\mathcal D}(Q_\lambda)
+\le
+B_{\mathrm{cert}}(\lambda).
+\]
+Then
+\[
+\Pr(E_{\mathrm{cert},\lambda}^c\mid S_0)
+\le
+\delta_{pb,\lambda}
++
+\delta_{mc,\lambda}
++
+\delta_{num,\lambda}.
+\]
+```
+
+Then define
+
+```latex
+E
+:=
+\left(
+\bigcap_{\lambda\in\Lambda}
+E_{\mathrm{cert},\lambda}
+\right)
+\cap
+E_{\mathrm{audit}}.
+```
+
+This avoids separately tracking (E_{pb,\lambda}), (E_{mc,\lambda}), and (E_{num,\lambda}) in the master theorem proof.
+
+---
+
+# 12. Search-and-replace checklist from your pasted proof
+
+Here is the semantic mapping for the exact locations in your pasted proof.
+
+| Location in pasted proof       | Current notation                                         | New notation                                                 |
+| ------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------ |
+| Corollary statement            | (B_{\mathrm{cert}}^{num})                                | (B_{\mathrm{cert}})                                          |
+| Corollary statement            | old (B_{\mathrm{cert}}:=B_{\mathrm{ana}}+\eta_{num})     | (B_{\mathrm{env}}:=B_{\mathrm{ana}}+\eta_{num})              |
+| Corollary proof                | (B_{\mathrm{cert}}^{num})                                | (B_{\mathrm{cert}})                                          |
+| Corollary proof                | old (B_{\mathrm{cert}})                                  | (B_{\mathrm{env}})                                           |
+| Numerical remark               | (B_{\mathrm{cert}}^{num})                                | (B_{\mathrm{cert}})                                          |
+| Numerical remark               | old formal (B_{\mathrm{cert}})                           | (B_{\mathrm{env}})                                           |
+| Polynomial-time theorem        | (B_{\mathrm{cert}}^{num}(Q))                             | (B_{\mathrm{cert}}(Q))                                       |
+| Polynomial-time theorem        | (B_{\mathrm{cert}}^{num}\le B_{\mathrm{cert}})           | (B_{\mathrm{cert}}\le B_{\mathrm{env}})                      |
+| Polytime proof first line      | (B_{\mathrm{cert}}^{num}\le B_{\mathrm{cert}})           | (B_{\mathrm{ana}}\le B_{\mathrm{cert}}\le B_{\mathrm{env}})  |
+| Compact-(\Lambda) remark       | (B_{\mathrm{cert}}) Lipschitz                            | (B_{\mathrm{ana}}) or (B_{\mathrm{env}}) Lipschitz           |
+| Empirical non-vacuity remark   | “formal certificates satisfy (B_{\mathrm{cert}}<1)”      | “returned certified endpoints satisfy (B_{\mathrm{cert}}<1)” |
+| Comparison proof Step 3        | same issue                                               | same fix                                                     |
+| Criterion 3                    | (\tau_a(B_{\mathrm{cert}},L_{\mathcal D}))               | keep, but define (B_{\mathrm{cert}}) as returned endpoints   |
+| Direct monotonicity section    | (B_{\mathrm{cert}}=\klinv+\eta_{num})                    | (B_{\mathrm{env}}=\klinv+\eta_{num})                         |
+| Direct monotonicity conclusion | (B_{\mathrm{cert}}(\lambda)<B_{\mathrm{cert}}(\lambda')) | (B_{\mathrm{env}}(\lambda)<B_{\mathrm{env}}(\lambda'))       |
+| Master theorem item list       | (B_{\mathrm{cert}}) formal envelope                      | (B_{\mathrm{cert}}) returned endpoint                        |
+| Master theorem part I          | (B_{\mathrm{cert}}<1)                                    | keep, but now means returned endpoint                        |
+| Master theorem part II         | (B_{\mathrm{cert}}^{num})                                | (B_{\mathrm{cert}})                                          |
+| Master theorem part III        | (\tau_a(B_{\mathrm{cert}},L_{\mathcal D}))               | keep, but now means returned endpoint                        |
+| Master theorem proof (U)       | certificate values ({B_{\mathrm{cert}}})                 | keep, but call them returned values                          |
+| Final consequence              | “computed formal certificates”                           | “returned certified endpoints”                               |
+
+---
+
+# Bottom line
+
+The notation change affects **all** places where the proof previously distinguished (B_{\mathrm{cert}}^{num}) from (B_{\mathrm{cert}}). The new convention should be:
+
+[
+B_{\mathrm{ana}}
+\le
+B_{\mathrm{cert}}
+\le
+B_{\mathrm{env}}.
+]
+
+Then:
+
+[
+B_{\mathrm{cert}}
+]
+
+is the object used for:
+
+[
+L_{\mathcal D}(Q)\le B_{\mathrm{cert}}(Q),
+]
+
+[
+B_{\mathrm{cert}}(Q)<1,
+]
+
+and
+
+[
+\tau_a(B_{\mathrm{cert}},L_{\mathcal D}).
+]
+
+The only major exception is the **Direct Monotonicity** theorem: because that theorem proves monotonicity of the expression
+
+[
+\klinv(\cdot,\cdot)+\eta_{num},
+]
+
+it should be stated for
+
+[
+B_{\mathrm{env}},
+]
+
+not for the returned endpoint (B_{\mathrm{cert}}), unless you add extra assumptions on the numerical routine guaranteeing monotone returned endpoints.

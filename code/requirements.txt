@@ -1,0 +1,19 @@
+# Pinned dependencies for the supplementary code.
+#
+# These versions match the environment used to produce the published results
+# (Python 3.10 for the ImageNet/audit experiments, Python 3.11 for the
+# theoretical and MNIST experiments). Most newer minor versions of these
+# packages should also work.
+
+# --- Numerics ---
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+
+# --- Deep learning (used by MNIST / ImageNet / audit) ---
+torch==2.9.1
+torchvision==0.20.1
+
+# --- ImageNet pretrained checkpoints + HuggingFace Hub access ---
+timm==1.0.20
+huggingface-hub
